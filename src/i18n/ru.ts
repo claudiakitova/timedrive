@@ -9,7 +9,7 @@ function plural(n: number, one: string, few: string, many: string) {
 }
 
 export const ru: Strings = {
-  appName: 'Тайм-Драйв',
+  appName: 'таймдрайв',
   dates: {
     title: 'd MMMM yyyy, EEEE',
     full: 'EEEE, d MMMM yyyy',
@@ -167,7 +167,7 @@ export const ru: Strings = {
   driveReconnect: 'Чтобы продолжить синхронизацию, войдите в Google ещё раз.',
   driveReconnectBtn: 'Войти снова',
   driveError: (msg) => `Не удалось синхронизировать: ${msg}`,
-  driveFile: 'Файл называется «Time Drive planner data.json». Диск хранит его прежние версии.',
+  driveFile: 'Файл называется «timedrive data.json». Диск хранит его прежние версии.',
   storage: 'Хранилище',
   persistedDrive: 'Копия также хранится в вашем Google Диске.',
   persisted: 'Браузер сохранит данные, даже если место закончится.',
@@ -176,7 +176,7 @@ export const ru: Strings = {
   sourceCode: 'Исходный код',
   privacy: 'Конфиденциальность',
   version: 'Версия',
-  notAffiliated: 'Независимое приложение по мотивам метода «Тайм-драйв». Не связано с автором метода и издательством.',
+  notAffiliated: 'Независимое приложение по мотивам метода «таймдрайв». Не связано с автором метода и издательством.',
   showIntro: 'Показать введение ещё раз',
 
   intro: [
