@@ -69,7 +69,7 @@ export async function readAll(d = db): Promise<AllData> {
   return data;
 }
 
-async function writeAll(data: AllData, d: PlannerDB) {
+export async function writeAll(data: AllData, d: PlannerDB = db) {
   await d.transaction('rw', TABLES.map((t) => d[t]), async () => {
     for (const t of TABLES) {
       await table(d, t).clear();
@@ -87,6 +87,13 @@ export async function takeSnapshot(reason: Snapshot['reason'], d = db) {
   await d.snapshots.add({ takenAt: now(), reason, records: countRecords(data), data });
   const all = await d.snapshots.orderBy('takenAt').primaryKeys();
   if (all.length > KEEP_SNAPSHOTS) await d.snapshots.bulkDelete(all.slice(0, all.length - KEEP_SNAPSHOTS));
+}
+
+// A copy before a sync changes this device's data, at most one an hour so a
+// busy day of syncing doesn't push the older copies out.
+export async function syncSnapshot(d = db) {
+  const last = await d.snapshots.where('takenAt').above(new Date(Date.now() - 3_600_000).toISOString()).filter((s) => s.reason === 'before-sync').count();
+  if (last === 0) await takeSnapshot('before-sync', d);
 }
 
 // One snapshot a day, taken the first time the app opens that day.

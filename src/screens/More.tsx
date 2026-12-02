@@ -9,6 +9,7 @@ import type { AllData } from '../domain/types';
 import { useI18n, type Lang } from '../i18n';
 import { tips } from '../i18n/tips';
 import { useToast } from '../ui/data';
+import { useDriveSync } from '../sync/DriveSync';
 import { Card, Segmented } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
 
@@ -22,6 +23,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
   const snapshots = useLiveQuery(() => db.snapshots.orderBy('takenAt').reverse().toArray(), []) ?? [];
   const lastExport = useLiveQuery(() => getMeta<string>('lastExportAt'), []);
   const [persisted, setPersisted] = useState<boolean | null>(null);
+  const drive = useDriveSync();
 
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted, () => setPersisted(null));
@@ -92,6 +94,52 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
           <button type="button" className="row link-row" onClick={onShowIntro}>{t.showIntro}</button>
         </Card>
 
+        {drive.available && (
+          <Card title={t.drive} hint={drive.state === 'off' ? t.driveHint : undefined}>
+            {drive.state === 'off' ? (
+              <button type="button" className="row link-row" onClick={drive.signIn}>
+                <span className="google-g" aria-hidden="true">G</span>
+                <span className="row-title">{t.driveSignIn}</span>
+              </button>
+            ) : (
+              <>
+                <div className="row">
+                  <span className="row-main static">
+                    <span className="row-text">
+                      <span className="row-title">{drive.email ? t.driveAs(drive.email) : t.driveSignedIn}</span>
+                      <span className={`row-sub${drive.state === 'error' || drive.state === 'reconnect' ? ' warn' : ''}`}>
+                        {drive.state === 'syncing'
+                          ? t.driveSyncing
+                          : drive.state === 'reconnect'
+                            ? t.driveReconnect
+                            : drive.state === 'error'
+                              ? t.driveError(drive.error ?? '')
+                              : drive.lastSyncAt
+                                ? t.driveSynced(when(drive.lastSyncAt))
+                                : t.driveNever}
+                      </span>
+                    </span>
+                  </span>
+                  {drive.state === 'reconnect' ? (
+                    <button type="button" className="pill small" onClick={drive.signIn}>{t.driveReconnectBtn}</button>
+                  ) : (
+                    <button type="button" className="pill small" disabled={drive.state === 'syncing'} onClick={() => void drive.syncNow()}>
+                      {t.driveSyncNow}
+                    </button>
+                  )}
+                </div>
+                <p className="prose muted small">{t.driveFile}</p>
+                <button type="button" className="row link-row" onClick={() => void drive.signOut()}>
+                  <span className="row-text">
+                    <span className="row-title">{t.driveSignOut}</span>
+                    <span className="row-sub">{t.driveSignOutHint}</span>
+                  </span>
+                </button>
+              </>
+            )}
+          </Card>
+        )}
+
         <Card title={t.backup} hint={countRecords(data) > 0 && stale ? <span className="warn">{lastExport ? t.exportReminder : t.neverExported}</span> : undefined}>
           <button type="button" className="row link-row" onClick={() => void exportData()}>
             <span className="row-text">
@@ -145,7 +193,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
         </Card>
 
         <Card title={t.storage}>
-          <p className="prose">{persisted ? t.persisted : t.notPersisted}</p>
+          <p className="prose">{persisted ? t.persisted : t.notPersisted}{drive.state !== 'off' && ' ' + t.persistedDrive}</p>
           <p className="prose muted">{t.installHint}</p>
         </Card>
 

@@ -119,6 +119,19 @@ export function merge(local: AllData, incoming: AllData): MergeResult {
   return { data, added, updated };
 }
 
+// Syncing two copies (this device and Google Drive): the merged data, and
+// which side is missing something and so needs writing.
+export function reconcile(local: AllData, remote: AllData) {
+  const pulled = merge(local, remote);
+  const pushed = merge(remote, local);
+  return {
+    data: pulled.data,
+    localChanged: pulled.added + pulled.updated > 0,
+    remoteChanged: pushed.added + pushed.updated > 0,
+    pulled: pulled.added + pulled.updated,
+  };
+}
+
 export function countRecords(data: AllData, includeDeleted = false): number {
   return TABLES.reduce(
     (n, t) => n + (data[t] as Base[]).filter((r) => includeDeleted || !r.deletedAt).length,
