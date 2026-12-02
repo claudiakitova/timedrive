@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BackupError, makeBackup, merge, parseBackup, SCHEMA_VERSION } from './backup';
+import { BackupError, makeBackup, merge, parseBackup, reconcile, SCHEMA_VERSION } from './backup';
 import { emptyData, type Task } from './types';
 
 const task = (id: string, updatedAt: string, extra: Partial<Task> = {}): Task => ({
@@ -54,6 +54,22 @@ describe('merge', () => {
     expect(byId['same-newer-here'].title).toBe('mine');
     expect(byId['deleted-there'].deletedAt).toBeTruthy();
     expect([added, updated]).toEqual([1, 1]);
+  });
+
+  it('reconcile says which side needs writing', () => {
+    const local = emptyData();
+    const remote = emptyData();
+    local.tasks.push(task('a', '2026-01-01T00:00:00.000Z'));
+    let r = reconcile(local, remote);
+    expect([r.localChanged, r.remoteChanged]).toEqual([false, true]);
+
+    remote.tasks.push(task('b', '2026-01-01T00:00:00.000Z'));
+    r = reconcile(local, remote);
+    expect([r.localChanged, r.remoteChanged, r.pulled]).toEqual([true, true, 1]);
+
+    // Once both sides hold the merged data, there is nothing to do.
+    r = reconcile(r.data, r.data);
+    expect([r.localChanged, r.remoteChanged]).toEqual([false, false]);
   });
 
   it('is safe to run twice', () => {

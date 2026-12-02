@@ -20,15 +20,16 @@ Open **https://claudiakitova.github.io/timedrive/** in Safari on the iPhone, the
 - **Goals**: elephants, each cut into steaks, with progress. Send a steak to today.
 - **Lists**: frogs and how long each has waited, an inbox for tasks with no day yet, daily tasks by weekday, and small joys earned by finishing a task.
 - **Memoir**: what went well, by day, week or year. In the evening the plan asks for one good thing.
-- **More**: a tip of the day, language, export and import, and automatic copies.
+- **More**: a tip of the day, language, Google Drive sync, export and import, and automatic copies.
 
 ## Your data
 
-Everything lives in the browser's storage on your device. Nothing is sent anywhere, and there's no account.
+Everything lives in the browser's storage on your device. There's no account, and nothing is sent anywhere unless you turn on Google Drive.
 
 - **Export** saves one JSON file with all your data. On iPhone it opens the share sheet, so you can save it to Files or iCloud Drive.
 - **Import** merges a file into what's there. For each record the newer copy wins, and deletions carry over, so you can move data between a phone and a laptop by exporting on one and importing on the other.
 - **Automatic copies**: one a day, plus one before every import or restore. The last 14 stay on the device and can be restored from More.
+- **Google Drive** (optional): sign in with Google in More, and the app keeps a file called "Time Drive planner data.json" in your Drive and syncs it with every device you sign in on, a few seconds after each change and whenever you open the app. It uses the `drive.file` permission, so it can only see that one file, not the rest of your Drive. Drive keeps earlier versions of the file. There's no server in between: the browser talks to Google directly.
 
 The file format is documented in [docs/backup-format.md](docs/backup-format.md), so the data can be read without this app.
 
@@ -51,6 +52,7 @@ npm run build        # the static site, in dist/
 | Folder | What's in it |
 |---|---|
 | `src/domain/` | Plain TypeScript, no browser code: the records (`types.ts`), the method's rules (`plan.ts`), the backup file and merging (`backup.ts`). |
+| `src/sync/` | Google sign-in and syncing with the file in Google Drive. |
 | `src/data/` | The browser database (Dexie on IndexedDB) and every write the app makes (`store.ts`). |
 | `src/i18n/` | English and Russian strings, and the tips. |
 | `src/screens/`, `src/ui/` | The screens and shared pieces, in React. |

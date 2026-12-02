@@ -16,7 +16,7 @@ import type {
 export interface Snapshot {
   id?: number;
   takenAt: string;
-  reason: 'daily' | 'before-import' | 'before-restore' | 'before-upgrade';
+  reason: 'daily' | 'before-import' | 'before-restore' | 'before-upgrade' | 'before-sync';
   records: number;
   data: AllData;
 }
