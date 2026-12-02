@@ -200,7 +200,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
         <footer className="about">
           <p>{t.notAffiliated}</p>
           <p>
-            <a href={REPO_URL} target="_blank" rel="noreferrer">{t.sourceCode}</a> · {t.version} {__APP_VERSION__}
+            <a href={REPO_URL} target="_blank" rel="noreferrer">{t.sourceCode}</a> · <a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t.privacy}</a> · {t.version} {__APP_VERSION__}
           </p>
         </footer>
       </main>

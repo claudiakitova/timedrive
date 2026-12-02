@@ -29,7 +29,7 @@ Everything lives in the browser's storage on your device. There's no account, an
 - **Export** saves one JSON file with all your data. On iPhone it opens the share sheet, so you can save it to Files or iCloud Drive.
 - **Import** merges a file into what's there. For each record the newer copy wins, and deletions carry over, so you can move data between a phone and a laptop by exporting on one and importing on the other.
 - **Automatic copies**: one a day, plus one before every import or restore. The last 14 stay on the device and can be restored from More.
-- **Google Drive** (optional): sign in with Google in More, and the app keeps a file called "Time Drive planner data.json" in your Drive and syncs it with every device you sign in on, a few seconds after each change and whenever you open the app. It uses the `drive.file` permission, so it can only see that one file, not the rest of your Drive. Drive keeps earlier versions of the file. There's no server in between: the browser talks to Google directly.
+- **Google Drive** (optional): sign in with Google in More, and the app keeps a file called "Time Drive planner data.json" in your Drive and syncs it with every device you sign in on, a few seconds after each change and whenever you open the app. It uses the `drive.file` permission, so it can only see that one file, not the rest of your Drive. Drive keeps earlier versions of the file. There's no server in between: the browser talks to Google directly. See the [privacy page](https://claudiakitova.github.io/timedrive/privacy.html).
 
 The file format is documented in [docs/backup-format.md](docs/backup-format.md), so the data can be read without this app.
 
