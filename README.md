@@ -67,4 +67,4 @@ This is an independent app inspired by the timedrive method. It isn't connected 
 
 ## License
 
-MIT
+[MIT](LICENSE)
