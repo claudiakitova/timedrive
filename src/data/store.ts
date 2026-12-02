@@ -1,0 +1,128 @@
+// Every change the app makes goes through here, so updatedAt is always set
+// and nothing is ever removed outright (see types.ts for why).
+
+import { dailyCheckId, moveToDay, reorder as reorderSteaks } from '../domain/plan';
+import { merge, countRecords, type BackupFile } from '../domain/backup';
+import { TABLES, emptyData, type AllData, type DayPlan, type ISODate, type Task, type TableName } from '../domain/types';
+import { db, type PlannerDB, type Snapshot } from './db';
+
+const now = () => new Date().toISOString();
+export const newId = () => crypto.randomUUID();
+
+type Row = { id: string; createdAt: string; updatedAt: string; deletedAt?: string };
+
+function table(d: PlannerDB, name: TableName) {
+  return d[name] as unknown as import('dexie').Table<Row, string>;
+}
+
+export async function create<T extends Row>(name: TableName, fields: Omit<T, keyof Row> & Partial<Row>, d = db): Promise<T> {
+  const t = now();
+  const row = { id: newId(), createdAt: t, updatedAt: t, ...fields } as T;
+  await table(d, name).put(row);
+  return row;
+}
+
+export async function update<T extends Row>(name: TableName, id: string, changes: Partial<T>, d = db) {
+  await table(d, name).update(id, { ...changes, updatedAt: now() } as Partial<Row>);
+}
+
+export async function remove(name: TableName, id: string, d = db) {
+  await update(name, id, { deletedAt: now() }, d);
+}
+
+export async function setDone(task: Task, done: boolean, d = db) {
+  await update<Task>('tasks', task.id, { doneAt: done ? now() : undefined }, d);
+}
+
+export async function toggleDaily(itemId: string, day: ISODate, done: boolean, d = db) {
+  const id = dailyCheckId(itemId, day);
+  const existing = await d.dailyChecks.get(id);
+  const t = now();
+  if (existing) {
+    await d.dailyChecks.update(id, { deletedAt: done ? undefined : t, updatedAt: t });
+  } else if (done) {
+    await d.dailyChecks.put({ id, dailyItemId: itemId, date: day, createdAt: t, updatedAt: t });
+  }
+}
+
+export async function setHighlight(day: ISODate, slot: 'mainTaskId' | 'frogId' | 'mainSteakId', taskId: string | undefined, d = db) {
+  const existing = await d.dayPlans.get(day);
+  const t = now();
+  const plan: DayPlan = existing ?? { id: day, date: day, createdAt: t, updatedAt: t };
+  await d.dayPlans.put({ ...plan, [slot]: taskId, updatedAt: t, deletedAt: undefined });
+}
+
+export async function moveTasks(tasks: Task[], day: ISODate, d = db) {
+  await d.tasks.bulkPut(moveToDay(tasks, day, now()));
+}
+
+export async function reorder(steaks: Task[], from: number, to: number, d = db) {
+  const changed = reorderSteaks(steaks, from, to, now());
+  if (changed.length) await d.tasks.bulkPut(changed);
+}
+
+export async function readAll(d = db): Promise<AllData> {
+  const data = emptyData();
+  await d.transaction('r', TABLES.map((t) => d[t]), async () => {
+    for (const t of TABLES) (data[t] as Row[]) = await table(d, t).toArray();
+  });
+  return data;
+}
+
+async function writeAll(data: AllData, d: PlannerDB) {
+  await d.transaction('rw', TABLES.map((t) => d[t]), async () => {
+    for (const t of TABLES) {
+      await table(d, t).clear();
+      await table(d, t).bulkPut(data[t] as Row[]);
+    }
+  });
+}
+
+// ---- Snapshots (automatic backups inside the browser) ----
+
+export const KEEP_SNAPSHOTS = 14;
+
+export async function takeSnapshot(reason: Snapshot['reason'], d = db) {
+  const data = await readAll(d);
+  await d.snapshots.add({ takenAt: now(), reason, records: countRecords(data), data });
+  const all = await d.snapshots.orderBy('takenAt').primaryKeys();
+  if (all.length > KEEP_SNAPSHOTS) await d.snapshots.bulkDelete(all.slice(0, all.length - KEEP_SNAPSHOTS));
+}
+
+// One snapshot a day, taken the first time the app opens that day.
+export async function dailySnapshot(d = db) {
+  const last = await d.snapshots.orderBy('takenAt').last();
+  const todayStr = new Date().toDateString();
+  if (last && new Date(last.takenAt).toDateString() === todayStr) return false;
+  const data = await readAll(d);
+  if (countRecords(data, true) === 0) return false; // nothing to keep yet
+  await takeSnapshot('daily', d);
+  return true;
+}
+
+export async function restoreSnapshot(id: number, d = db) {
+  const snap = await d.snapshots.get(id);
+  if (!snap) throw new Error('Snapshot not found');
+  await takeSnapshot('before-restore', d);
+  await writeAll(snap.data, d);
+}
+
+// ---- Import ----
+
+export async function importBackup(file: BackupFile, d = db) {
+  await takeSnapshot('before-import', d);
+  const local = await readAll(d);
+  const result = merge(local, file.data);
+  await writeAll(result.data, d);
+  return result;
+}
+
+// ---- Settings that travel with the data ----
+
+export async function getMeta<T>(key: string, d = db): Promise<T | undefined> {
+  return (await d.meta.get(key))?.value as T | undefined;
+}
+
+export async function setMeta(key: string, value: unknown, d = db) {
+  await d.meta.put({ key, value });
+}

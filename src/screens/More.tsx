@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../data/db';
+import { getMeta, importBackup, readAll, restoreSnapshot, setMeta } from '../data/store';
+import { BackupError, countRecords, makeBackup, parseBackup } from '../domain/backup';
+import { today } from '../domain/dates';
+import { tipIndexFor } from '../domain/plan';
+import type { AllData } from '../domain/types';
+import { useI18n, type Lang } from '../i18n';
+import { tips } from '../i18n/tips';
+import { useToast } from '../ui/data';
+import { Card, Segmented } from '../ui/parts';
+import { TopBar } from '../ui/TopBar';
+
+const REPO_URL = 'https://github.com/claudiakitova/timedrive';
+const WEEK_MS = 7 * 86_400_000;
+
+export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => void }) {
+  const { t, lang, setLang } = useI18n();
+  const toast = useToast();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const snapshots = useLiveQuery(() => db.snapshots.orderBy('takenAt').reverse().toArray(), []) ?? [];
+  const lastExport = useLiveQuery(() => getMeta<string>('lastExportAt'), []);
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    navigator.storage?.persisted?.().then(setPersisted, () => setPersisted(null));
+  }, []);
+
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
+
+  async function exportData() {
+    const all = await readAll();
+    const now = new Date().toISOString();
+    const blob = new Blob([JSON.stringify(makeBackup(all, now), null, 2)], { type: 'application/json' });
+    const name = `timedrive-${today()}.json`;
+    const file = new File([blob], name, { type: 'application/json' });
+    // On iPhone the share sheet is the way to save into Files or iCloud Drive.
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: name });
+        await setMeta('lastExportAt', now);
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+    await setMeta('lastExportAt', now);
+  }
+
+  async function importFile(file: File) {
+    try {
+      const parsed = parseBackup(await file.text());
+      const r = await importBackup(parsed);
+      toast(t.importDone(r.added, r.updated));
+    } catch (e) {
+      toast(t.importFailed(e instanceof BackupError ? e.message : String(e)));
+    }
+  }
+
+  const stale = !lastExport || Date.now() - Date.parse(lastExport) > WEEK_MS;
+
+  return (
+    <>
+      <TopBar center={<h1 className="topbar-title">{t.tabs.more}</h1>} />
+      <main className="screen">
+        <Card title={t.tipOfDay}>
+          <p className="prose">{tips[tipIndexFor(today(), tips.length)][lang]}</p>
+        </Card>
+
+        <Card title={t.settings}>
+          <div className="group-row between">
+            <span>{t.language}</span>
+            <Segmented<Lang>
+              variant="light"
+              value={lang}
+              onChange={setLang}
+              label={t.language}
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'ru', label: 'Русский' },
+              ]}
+            />
+          </div>
+          <button type="button" className="row link-row" onClick={onShowIntro}>{t.showIntro}</button>
+        </Card>
+
+        <Card title={t.backup} hint={countRecords(data) > 0 && stale ? <span className="warn">{lastExport ? t.exportReminder : t.neverExported}</span> : undefined}>
+          <button type="button" className="row link-row" onClick={() => void exportData()}>
+            <span className="row-text">
+              <span className="row-title">{t.exportData}</span>
+              <span className="row-sub">{lastExport ? t.lastExport(when(lastExport)) : t.exportHint}</span>
+            </span>
+          </button>
+          <button type="button" className="row link-row" onClick={() => fileInput.current?.click()}>
+            <span className="row-text">
+              <span className="row-title">{t.importData}</span>
+              <span className="row-sub">{t.importHint}</span>
+            </span>
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            data-testid="import-file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void importFile(f);
+              e.target.value = '';
+            }}
+          />
+        </Card>
+
+        <Card title={t.snapshots} hint={t.snapshotsHint}>
+          {snapshots.map((s) => (
+            <div key={s.id} className="row">
+              <span className="row-main static">
+                <span className="row-text">
+                  <span className="row-title">{when(s.takenAt)}</span>
+                  <span className="row-sub">{t.reason[s.reason] ?? s.reason} · {t.records(s.records)}</span>
+                </span>
+              </span>
+              <button
+                type="button"
+                className="pill small"
+                onClick={async () => {
+                  if (!window.confirm(t.restoreQ)) return;
+                  await restoreSnapshot(s.id!);
+                  toast(t.restored);
+                }}
+              >
+                {t.restore}
+              </button>
+            </div>
+          ))}
+          {snapshots.length === 0 && <p className="row placeholder static">{t.noSnapshots}</p>}
+        </Card>
+
+        <Card title={t.storage}>
+          <p className="prose">{persisted ? t.persisted : t.notPersisted}</p>
+          <p className="prose muted">{t.installHint}</p>
+        </Card>
+
+        <footer className="about">
+          <p>{t.notAffiliated}</p>
+          <p>
+            <a href={REPO_URL} target="_blank" rel="noreferrer">{t.sourceCode}</a> · {t.version} {__APP_VERSION__}
+          </p>
+        </footer>
+      </main>
+    </>
+  );
+}

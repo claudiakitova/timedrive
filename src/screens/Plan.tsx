@@ -1,0 +1,295 @@
+import { useRef, useState } from 'react';
+import { create, moveTasks, setHighlight, toggleDaily, update } from '../data/store';
+import { shiftDays, today as todayOf, weekOf } from '../domain/dates';
+import {
+  alive,
+  dailyFor,
+  frogAgeDays,
+  frogs,
+  highlights,
+  inbox,
+  isDone,
+  leftBehind,
+  steakCandidates,
+  tasksForDays,
+  tipIndexFor,
+} from '../domain/plan';
+import type { AllData, ISODate, MemoirEntry, Task } from '../domain/types';
+import { useI18n } from '../i18n';
+import { tips } from '../i18n/tips';
+import { useTick } from '../ui/data';
+import { Badge, IconCalendar, IconLeft, IconPlus, IconRight } from '../ui/icons';
+import { Card, Check, Segmented, Sheet } from '../ui/parts';
+import { TaskRow } from '../ui/TaskRow';
+import { TopBar } from '../ui/TopBar';
+import { TaskEditor, type TaskDraft } from './TaskEditor';
+
+type Slot = 'main' | 'frog' | 'steak';
+const slotField = { main: 'mainTaskId', frog: 'frogId', steak: 'mainSteakId' } as const;
+
+export function Plan({ data }: { data: AllData }) {
+  const { t, fmt, lang } = useI18n();
+  const tick = useTick();
+  const realToday = todayOf();
+  const [day, setDay] = useState<ISODate>(realToday);
+  const [mode, setMode] = useState<'day' | 'week'>('day');
+  const [draft, setDraft] = useState<TaskDraft | null>(null);
+  const [picking, setPicking] = useState<Slot | null>(null);
+  const dateInput = useRef<HTMLInputElement>(null);
+
+  const days = mode === 'day' ? [day] : weekOf(day);
+  const { rigid, flexible } = tasksForDays(data.tasks, days);
+  const plan = data.dayPlans.find((p) => p.date === day && alive(p));
+  const hl = highlights(plan, data.tasks);
+  const daily = dailyFor(data.dailyItems, data.dailyChecks, day);
+  const behind = days.includes(realToday) ? leftBehind(data.tasks, realToday) : [];
+  const showEvening =
+    mode === 'day' && day === realToday && new Date().getHours() >= 18 && !data.memoir.some((m) => alive(m) && m.date === day);
+
+  const title =
+    mode === 'day'
+      ? fmt(day, t.dates.title)
+      : `${fmt(days[0], t.dates.weekFrom)} – ${fmt(days[6], t.dates.weekTo)}`;
+
+  const open = (task: Task) => setDraft({ task });
+  const newTask = (fields: TaskDraft = {}) => setDraft({ date: day, ...fields });
+
+  const slots: { slot: Slot; task?: Task; choose: string; label: string }[] = [
+    { slot: 'main', task: hl.main, choose: t.chooseMain, label: t.mainOfDay },
+    { slot: 'frog', task: hl.frog, choose: t.chooseFrog, label: t.frogOfDay },
+    { slot: 'steak', task: hl.steak, choose: t.chooseSteak, label: t.steakOfDay },
+  ];
+
+  return (
+    <>
+      <TopBar
+        left={
+          <label className="icon-btn" aria-label={t.pickDate}>
+            <IconCalendar />
+            <input
+              ref={dateInput}
+              type="date"
+              className="hidden-date"
+              value={day}
+              onChange={(e) => e.target.value && setDay(e.target.value)}
+              onClick={(e) => {
+                try {
+                  (e.target as HTMLInputElement).showPicker();
+                } catch {
+                  /* older browsers open it themselves */
+                }
+              }}
+            />
+          </label>
+        }
+        center={
+          <Segmented
+            label={t.day + ' / ' + t.week}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'day', label: t.day },
+              { value: 'week', label: t.week },
+            ]}
+          />
+        }
+        right={
+          <button type="button" className="icon-btn" aria-label={t.newTask} onClick={() => newTask()}>
+            <IconPlus />
+          </button>
+        }
+      />
+      <main className="screen">
+        <nav className="date-nav">
+          <button type="button" className="arrow" aria-label={t.prev} onClick={() => setDay(shiftDays(day, mode === 'day' ? -1 : -7))}>
+            <IconLeft />
+          </button>
+          <button type="button" className="date-title" onClick={() => setDay(realToday)} title={t.today}>
+            {title}
+          </button>
+          <button type="button" className="arrow" aria-label={t.next} onClick={() => setDay(shiftDays(day, mode === 'day' ? 1 : 7))}>
+            <IconRight />
+          </button>
+        </nav>
+
+        {behind.length > 0 && (
+          <div className="banner">
+            <span>{t.leftBehind(behind.length)}</span>
+            <button type="button" className="pill" onClick={() => void moveTasks(behind, realToday)}>
+              {t.moveHere}
+            </button>
+          </div>
+        )}
+
+        {mode === 'day' && (
+          <section className="card highlights" aria-label={t.mainOfDay}>
+            {slots.map(({ slot, task, choose, label }) =>
+              task ? (
+                <div key={slot} className={`row hl hl-${slot}${isDone(task) ? ' done' : ''}`}>
+                  <Badge kind={slot} />
+                  <button type="button" className="row-main" onClick={() => setPicking(slot)}>
+                    <span className="row-text">
+                      <span className="row-label">{label}</span>
+                      <span className="row-title">{task.title}</span>
+                    </span>
+                  </button>
+                  <Check checked={isDone(task)} onChange={(v) => void tick(task, v)} label={task.title} />
+                </div>
+              ) : (
+                <button key={slot} type="button" className={`row hl hl-${slot} choose`} onClick={() => setPicking(slot)}>
+                  <Badge kind={slot} />
+                  <span className="row-title">{choose}</span>
+                </button>
+              ),
+            )}
+          </section>
+        )}
+
+        <Card title={t.rigidTasks}>
+          {rigid.map((task) => (
+            <TaskRow key={task.id} task={task} showDate={mode === 'week'} onOpen={open} />
+          ))}
+          {rigid.length === 0 && (
+            <button type="button" className="row placeholder" onClick={() => newTask({ kind: 'rigid' })}>
+              {t.rigidHint}
+            </button>
+          )}
+        </Card>
+
+        <Card title={t.flexibleTasks}>
+          {flexible.map((task) => (
+            <TaskRow key={task.id} task={task} showDate={mode === 'week'} onOpen={open} />
+          ))}
+          {flexible.length === 0 && (
+            <button type="button" className="row placeholder" onClick={() => newTask({ kind: 'flexible' })}>
+              {t.flexibleHint}
+            </button>
+          )}
+        </Card>
+
+        {mode === 'day' && (
+          <Card title={t.dailyTasks}>
+            {daily.map(({ item, done }) => (
+              <div key={item.id} className={`row${done ? ' done' : ''}`}>
+                <Check checked={done} onChange={(v) => void toggleDaily(item.id, day, v)} label={item.title} />
+                <span className="row-main static"><span className="row-title">{item.title}</span></span>
+              </div>
+            ))}
+            {daily.length === 0 && <p className="row placeholder static">{t.dailyHint}</p>}
+          </Card>
+        )}
+
+        {showEvening && <EveningPrompt day={day} />}
+
+        {mode === 'day' && day === realToday && tips.length > 0 && (
+          <aside className="tip">
+            <strong>{t.tipOfDay}</strong>
+            <p>{tips[tipIndexFor(day, tips.length)][lang]}</p>
+          </aside>
+        )}
+      </main>
+
+      <TaskEditor draft={draft} data={data} onClose={() => setDraft(null)} />
+      <Picker slot={picking} day={day} data={data} current={picking ? hl[picking] : undefined} onClose={() => setPicking(null)} />
+    </>
+  );
+}
+
+function EveningPrompt({ day }: { day: ISODate }) {
+  const { t } = useI18n();
+  const [text, setText] = useState('');
+  return (
+    <form
+      className="card evening"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim()) void create<MemoirEntry>('memoir', { date: day, text: text.trim() });
+      }}
+    >
+      <h2 className="evening-q">{t.eveningPrompt}</h2>
+      <div className="quick-add">
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.eveningPlaceholder} aria-label={t.eveningPrompt} />
+        <button type="submit" className="link-btn">{t.save}</button>
+      </div>
+    </form>
+  );
+}
+
+function Picker({ slot, day, data, current, onClose }: { slot: Slot | null; day: ISODate; data: AllData; current?: Task; onClose: () => void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState('');
+  if (!slot) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
+
+  const { rigid, flexible } = tasksForDays(data.tasks, [day]);
+  const onDay = [...rigid, ...flexible].filter((x) => !isDone(x));
+  let candidates: { task: Task; note?: string }[];
+  if (slot === 'main') {
+    candidates = [...onDay, ...inbox(data.tasks)].map((task) => ({ task }));
+  } else if (slot === 'frog') {
+    candidates = frogs(data.tasks).map((task) => ({ task, note: t.waiting(frogAgeDays(task, day)) }));
+  } else {
+    const seen = new Set<string>();
+    candidates = [...onDay.filter((x) => x.tag === 'steak'), ...steakCandidates(data.elephants, data.tasks)]
+      .filter((x) => !seen.has(x.id) && seen.add(x.id))
+      .map((task) => ({ task, note: data.elephants.find((e) => e.id === task.elephantId)?.title }));
+  }
+
+  async function choose(task: Task) {
+    if (task.date !== day && task.kind === 'flexible') await update<Task>('tasks', task.id, { date: day });
+    await setHighlight(day, slotField[slot!], task.id);
+    onClose();
+  }
+
+  async function addNew() {
+    const title = text.trim();
+    if (!title) return;
+    const task = await create<Task>('tasks', {
+      title,
+      kind: 'flexible',
+      date: day,
+      tag: slot === 'frog' ? 'frog' : slot === 'steak' ? 'steak' : undefined,
+    });
+    await setHighlight(day, slotField[slot!], task.id);
+    setText('');
+    onClose();
+  }
+
+  const title = slot === 'main' ? t.mainOfDay : slot === 'frog' ? t.frogOfDay : t.steakOfDay;
+  return (
+    <Sheet open onClose={onClose} title={title}>
+      <form
+        className="quick-add boxed"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void addNew();
+        }}
+      >
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.titlePlaceholder} aria-label={t.titlePlaceholder} autoFocus />
+        <button type="submit" className="link-btn">{t.add}</button>
+      </form>
+      <div className="card">
+        {candidates.map(({ task, note }) => (
+          <button key={task.id} type="button" className={`row pick${current?.id === task.id ? ' current' : ''}`} onClick={() => void choose(task)}>
+            <span className="row-text">
+              <span className="row-title">{task.title}</span>
+              {note && <span className="row-sub">{note}</span>}
+            </span>
+          </button>
+        ))}
+        {candidates.length === 0 && <p className="row placeholder static">{t.nothingToChoose}</p>}
+      </div>
+      {current && (
+        <button
+          type="button"
+          className="wide-btn"
+          onClick={() => {
+            void setHighlight(day, slotField[slot], undefined);
+            onClose();
+          }}
+        >
+          {t.unpin}
+        </button>
+      )}
+    </Sheet>
+  );
+}
