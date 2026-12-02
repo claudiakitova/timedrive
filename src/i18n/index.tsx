@@ -33,6 +33,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(initialLang);
   useEffect(() => {
     document.documentElement.lang = lang;
+    // The page title, and the name iOS suggests when adding to the Home Screen.
+    const name = dictionaries[lang].appName;
+    document.title = name;
+    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', name);
   }, [lang]);
   const setLang = (l: Lang) => {
     setLangState(l);
