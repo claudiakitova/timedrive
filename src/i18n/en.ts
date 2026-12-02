@@ -1,5 +1,5 @@
 export const en = {
-  appName: 'Time Drive',
+  appName: 'timedrive',
   dates: {
     title: 'EEE, MMMM d, yyyy',
     full: 'EEEE, MMMM d, yyyy',
@@ -157,7 +157,7 @@ export const en = {
   driveReconnect: 'Google needs you to sign in again to keep syncing.',
   driveReconnectBtn: 'Sign in again',
   driveError: (msg: string) => `Sync failed: ${msg}`,
-  driveFile: 'The file is called "Time Drive planner data.json". Drive keeps its earlier versions.',
+  driveFile: 'The file is called "timedrive data.json". Drive keeps its earlier versions.',
   storage: 'Storage',
   persistedDrive: 'A copy is also kept in your Google Drive.',
   persisted: 'This browser will keep the data even when space runs low.',
@@ -166,7 +166,7 @@ export const en = {
   sourceCode: 'Source code',
   privacy: 'Privacy',
   version: 'Version',
-  notAffiliated: 'An independent app inspired by the Time Drive method. Not affiliated with its author or publisher.',
+  notAffiliated: 'An independent app inspired by the timedrive method. Not affiliated with its author or publisher.',
   showIntro: 'Show the introduction again',
 
   intro: [

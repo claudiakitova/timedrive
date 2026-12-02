@@ -9,7 +9,7 @@ const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const TOKEN_KEY = 'timedrive.google';
 const STATE_KEY = 'timedrive.oauthState';
-const FILE_NAME = 'Time Drive planner data.json';
+const FILE_NAME = 'timedrive data.json';
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
@@ -143,7 +143,7 @@ export async function writeDataFile(token: string, id: string | undefined, json:
   const meta = {
     name: FILE_NAME,
     mimeType: 'application/json',
-    description: 'Data of the Time Drive planner (claudiakitova.github.io/timedrive). The app keeps it up to date.',
+    description: 'Data of the timedrive planner (claudiakitova.github.io/timedrive). The app keeps it up to date.',
     appProperties: { timedrive: 'data' },
   };
   const body =

@@ -18,9 +18,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Time Drive planner',
-        short_name: 'Time Drive',
-        description: 'A day planner for the Time Drive method: frogs, elephants, steaks and a memoir.',
+        name: 'timedrive',
+        short_name: 'timedrive',
+        description: 'A day planner for the timedrive method: frogs, elephants, steaks and a memoir.',
         lang: 'en',
         start_url: base,
         scope: base,
