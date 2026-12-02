@@ -143,7 +143,7 @@ export async function writeDataFile(token: string, id: string | undefined, json:
   const meta = {
     name: FILE_NAME,
     mimeType: 'application/json',
-    description: 'Data of the Time Drive planner (claudiakitova.github.io/timedrive). The app keeps it up to date.',
+    description: 'Data of the Timedrive planner (claudiakitova.github.io/timedrive). The app keeps it up to date.',
     appProperties: { timedrive: 'data' },
   };
   const body =

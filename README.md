@@ -1,4 +1,4 @@
-# Time Drive planner
+# Timedrive
 
 A day planner for Gleb Arkhangelsky's Time Drive method, in English and Russian. It runs in the browser on a phone or a computer, works offline, and keeps everything on your device.
 
