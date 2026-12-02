@@ -417,6 +417,8 @@ h1, h2 { margin: 0; }
 .row.pick.current { background: rgba(240, 124, 30, 0.12); }
 
 /* ---- About ---- */
+.prose.small { font-size: 0.85rem; padding-top: 0; }
+.google-g { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); font-weight: 700; color: #4285f4; background: #fff; }
 .about { color: #9a9aa0; font-size: 0.8rem; text-align: center; padding: 8px 16px 24px; line-height: 1.5; }
 .about a { color: var(--accent); }
 
