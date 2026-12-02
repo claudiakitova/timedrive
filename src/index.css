@@ -85,12 +85,12 @@ h1, h2 { margin: 0; }
   align-items: center;
   gap: 8px;
   padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) 6px calc(env(safe-area-inset-left) + 8px);
-  /* The gradient covers only the toolbar row. The strip behind the iPhone's
-     clock and battery stays solid black, so the gradient doesn't stretch
-     under the status bar and turn into a soft grey haze. */
+  /* iOS 26+ blurs the top of an installed web app unless it finds a full-width
+     fixed or sticky bar there with a solid background color, which it extends
+     behind the clock. Keep the color opaque and don't add backdrop-filter. */
   background:
     linear-gradient(var(--bar-top), var(--bar-bottom)) bottom / 100% calc(100% - env(safe-area-inset-top)) no-repeat,
-    #000;
+    var(--bar-top);
   border-bottom: 1px solid #000;
   color: var(--on-bar);
 }
