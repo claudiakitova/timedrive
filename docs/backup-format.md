@@ -1,6 +1,6 @@
 # Backup file format
 
-Export writes one UTF-8 JSON file named `timedrive-YYYY-MM-DD.json`:
+Export writes, and Google Drive sync keeps, one UTF-8 JSON file named `timedrive-YYYY-MM-DD.json`:
 
 ```json
 {
