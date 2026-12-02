@@ -164,6 +164,7 @@ export const en = {
   notPersisted: 'The browser may clear this data if space runs low. Add the app to the Home Screen and export now and then.',
   installHint: 'On iPhone: Share → Add to Home Screen. It then works offline like an app.',
   sourceCode: 'Source code',
+  privacy: 'Privacy',
   version: 'Version',
   notAffiliated: 'An independent app inspired by the Time Drive method. Not affiliated with its author or publisher.',
   showIntro: 'Show the introduction again',
