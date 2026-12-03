@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">timedrive</string>
+    <!-- Lets Chrome trust the app with the site; the site's half is
+         https://claudiakitova.github.io/.well-known/assetlinks.json -->
+    <string name="assetStatements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://claudiakitova.github.io\" } }]</string>
+</resources>

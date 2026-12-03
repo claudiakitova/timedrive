@@ -1,0 +1,47 @@
+// The Android app is a Trusted Web Activity: it opens the web app full
+// screen in Chrome, with the same data and offline support. The version
+// follows package.json. Signing comes from environment variables set by
+// .github/workflows/android.yml.
+import groovy.json.JsonSlurper
+
+plugins { id 'com.android.application' }
+
+def pkg = new JsonSlurper().parse(rootProject.file('../package.json'))
+def (major, minor, patch) = pkg.version.tokenize('.').collect { it as int }
+
+android {
+    namespace 'io.github.claudiakitova.timedrive'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.claudiakitova.timedrive'
+        minSdk 21
+        targetSdk 35
+        versionCode major * 10000 + minor * 100 + patch
+        versionName pkg.version
+    }
+
+    signingConfigs {
+        release {
+            storeFile System.getenv('KEYSTORE_FILE') ? file(System.getenv('KEYSTORE_FILE')) : null
+            storeType 'pkcs12'
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

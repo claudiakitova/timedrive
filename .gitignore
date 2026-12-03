@@ -24,3 +24,12 @@ dist-ssr
 *.sw?
 test-results/
 playwright-report/
+
+# Android build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.p12
+*.jks
+*.keystore
