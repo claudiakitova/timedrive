@@ -31,8 +31,11 @@ export function Intro({ onDone }: { onDone: () => void }) {
       </ScreenBar>
       <div className="intro">
       <div className="intro-art">{art[i]}</div>
-      <h1>{slide.title}</h1>
-      <p>{slide.body}</p>
+      {/* A fixed-height text area, so the picture doesn't jump between slides. */}
+      <div className="intro-text">
+        <h1>{slide.title}</h1>
+        <p>{slide.body}</p>
+      </div>
       <div className="intro-dots" aria-hidden="true">
         {t.intro.map((_, k) => <span key={k} className={k === i ? 'on' : ''} />)}
       </div>

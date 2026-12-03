@@ -459,6 +459,7 @@ h1, h2 { margin: 0; }
 .intro-art .badge svg { width: 48px; height: 48px; }
 .intro-times { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
 .intro-lock { font-size: 3rem; }
+.intro-text { display: flex; flex-direction: column; gap: 14px; min-height: 14.5rem; }
 .intro h1 { font-size: 1.6rem; color: var(--accent); }
 .intro p { margin: 0; font-size: 1.05rem; line-height: 1.5; color: #d8d8dc; }
 .intro-dots { display: flex; gap: 8px; margin-top: auto; }
