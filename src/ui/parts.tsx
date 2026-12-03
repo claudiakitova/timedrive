@@ -16,6 +16,17 @@ export function Card({ title, hint, children, action }: { title?: ReactNode; hin
   );
 }
 
+// A full-width bar for screens without the main top bar (intro, PIN lock).
+// iOS blurs the top of a Home Screen app unless it finds a full-width bar
+// there with a solid background color, so this one must stay full width.
+export function ScreenBar({ children }: { children?: ReactNode }) {
+  return (
+    <header className="screen-bar">
+      <div className="screen-bar-inner">{children}</div>
+    </header>
+  );
+}
+
 export function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button

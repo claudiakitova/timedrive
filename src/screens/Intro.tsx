@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { Badge, IconGoals, IconMemoir, IconPlan } from '../ui/icons';
+import { ScreenBar } from '../ui/parts';
 
 const art = [
   <IconPlan key="0" width={64} height={64} />,
@@ -21,13 +22,14 @@ export function Intro({ onDone }: { onDone: () => void }) {
   const slide = t.intro[i];
   const last = i === t.intro.length - 1;
   return (
-    <div className="intro" role="dialog" aria-label={t.aboutMethod}>
-      <div className="intro-top">
+    <div className="fullscreen" role="dialog" aria-label={t.aboutMethod}>
+      <ScreenBar>
         <button type="button" className="bar-btn" onClick={() => setLang(lang === 'en' ? 'ru' : 'en')}>
           {lang === 'en' ? 'Русский' : 'English'}
         </button>
         <button type="button" className="bar-btn" onClick={onDone}>{t.introSkip}</button>
-      </div>
+      </ScreenBar>
+      <div className="intro">
       <div className="intro-art">{art[i]}</div>
       <h1>{slide.title}</h1>
       <p>{slide.body}</p>
@@ -37,6 +39,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       <button type="button" className="wide-btn primary" onClick={() => (last ? onDone() : setI(i + 1))}>
         {last ? t.introStart : t.introNext}
       </button>
+      </div>
     </div>
   );
 }

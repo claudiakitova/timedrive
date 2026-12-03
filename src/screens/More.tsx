@@ -10,7 +10,9 @@ import { useI18n, type Lang } from '../i18n';
 import { tips } from '../i18n/tips';
 import { useToast } from '../ui/data';
 import { useDriveSync } from '../sync/DriveSync';
-import { Card, Segmented } from '../ui/parts';
+import { loadPin } from '../domain/pin';
+import { PinFlow } from '../ui/Pin';
+import { Card, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
 
 const REPO_URL = 'https://github.com/claudiakitova/timedrive';
@@ -24,6 +26,8 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
   const lastExport = useLiveQuery(() => getMeta<string>('lastExportAt'), []);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const drive = useDriveSync();
+  const [pinOn, setPinOn] = useState(() => loadPin() !== null);
+  const [pinMode, setPinMode] = useState<'on' | 'change' | 'off' | null>(null);
 
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted, () => setPersisted(null));
@@ -93,6 +97,29 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
           </div>
           <button type="button" className="row link-row" onClick={onShowIntro}>{t.showIntro}</button>
         </Card>
+
+        <Card title={t.pin} hint={t.pinHint}>
+          {pinOn ? (
+            <>
+              <button type="button" className="row link-row" onClick={() => setPinMode('change')}>{t.pinChange}</button>
+              <button type="button" className="row link-row" onClick={() => setPinMode('off')}>{t.pinOff}</button>
+            </>
+          ) : (
+            <button type="button" className="row link-row" onClick={() => setPinMode('on')}>{t.pinOn}</button>
+          )}
+        </Card>
+        <Sheet open={pinMode !== null} onClose={() => setPinMode(null)} title={pinMode === 'off' ? t.pinOff : pinMode === 'change' ? t.pinChange : t.pinOn}>
+          {pinMode && (
+            <PinFlow
+              mode={pinMode}
+              onDone={(msg) => {
+                setPinMode(null);
+                setPinOn(loadPin() !== null);
+                if (msg) toast(msg);
+              }}
+            />
+          )}
+        </Sheet>
 
         {drive.available && (
           <Card title={t.drive} hint={drive.state === 'off' ? t.driveHint : undefined}>

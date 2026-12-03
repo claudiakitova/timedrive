@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { dailySnapshot, getMeta, setMeta } from './data/store';
 import { useI18n } from './i18n';
@@ -8,7 +8,9 @@ import { Lists } from './screens/Lists';
 import { Memoir } from './screens/Memoir';
 import { More } from './screens/More';
 import { Plan } from './screens/Plan';
+import { loadPin, RELOCK_AFTER_MS } from './domain/pin';
 import { useData } from './ui/data';
+import { PinLock } from './ui/Pin';
 import { IconGoals, IconLists, IconMemoir, IconMore, IconPlan } from './ui/icons';
 
 const TABS = ['goals', 'plan', 'lists', 'memoir', 'more'] as const;
@@ -26,6 +28,19 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const introSeen = useLiveQuery(() => getMeta<boolean>('introSeen').then((v) => v ?? false), []);
   const [showIntro, setShowIntro] = useState(false);
+  const [locked, setLocked] = useState(() => loadPin() !== null);
+  const unlock = useCallback(() => setLocked(false), []);
+
+  // Lock again when the app comes back after more than a minute away.
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > RELOCK_AFTER_MS && loadPin()) setLocked(true);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());
@@ -43,6 +58,8 @@ export default function App() {
     history.replaceState(null, '', `#/${next}`);
     setTab(next);
   };
+
+  if (locked) return <PinLock onUnlock={unlock} />;
 
   if (!data.loaded || introSeen === undefined) return <div className="app loading" />;
 
