@@ -92,3 +92,30 @@ test('switches to Russian', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Жёсткие задачи' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Мемуары' })).toBeVisible();
 });
+
+test('a PIN locks the app and the right PIN opens it', async ({ page }) => {
+  const type = async (pin: string) => {
+    for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
+  };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Turn on PIN' }).click();
+  await type('2468');
+  await expect(page.getByText('Enter it again')).toBeVisible();
+  await type('2468');
+  await expect(page.getByRole('button', { name: 'Change PIN' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('Enter your PIN')).toBeVisible();
+  await type('1111');
+  await expect(page.getByText('Wrong PIN')).toBeVisible();
+  await type('2468');
+  await expect(page.getByRole('button', { name: 'Change PIN' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Turn off PIN' }).click();
+  await type('2468');
+  await expect(page.getByRole('button', { name: 'Turn on PIN' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Enter your PIN')).toHaveCount(0);
+});
