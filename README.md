@@ -14,6 +14,8 @@ I used the iOS app «Тайм-Драйв: Ежедневник по методу
 
 Open **https://claudiakitova.github.io/timedrive/** in Safari on the iPhone, then Share → Add to Home Screen. It opens like an app and works without internet. On a computer, open the same address in any browser.
 
+On Android, download the .apk file from the latest [Android release](https://github.com/claudiakitova/timedrive/releases?q=android) and open it. Android asks once to allow installing apps from the browser or Files. Or open the address in Chrome and choose Install app.
+
 ## What's in it
 
 - **Plan**, by day or by week. The main task, the frog and the steak of the day sit at the top, then rigid tasks (tied to a time), flexible tasks (any time that day) and daily tasks to tick off. Unfinished flexible tasks from earlier days can be moved to today in one tap.
