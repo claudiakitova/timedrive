@@ -93,6 +93,7 @@ export function Sheet({
   right,
   children,
   bare = false,
+  className = '',
 }: {
   open: boolean;
   onClose: () => void;
@@ -101,6 +102,7 @@ export function Sheet({
   right?: ReactNode;
   children: ReactNode;
   bare?: boolean; // the content draws its own bar
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -112,7 +114,7 @@ export function Sheet({
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={`sheet ${className}`.trim()}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();

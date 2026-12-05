@@ -108,7 +108,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
             <button type="button" className="row link-row" onClick={() => setPinMode('on')}>{t.pinOn}</button>
           )}
         </Card>
-        <Sheet open={pinMode !== null} onClose={() => setPinMode(null)} title={pinMode === 'off' ? t.pinOff : pinMode === 'change' ? t.pinChange : t.pinOn}>
+        <Sheet className="sheet-center" open={pinMode !== null} onClose={() => setPinMode(null)} title={pinMode === 'off' ? t.pinOff : pinMode === 'change' ? t.pinChange : t.pinOn}>
           {pinMode && (
             <PinFlow
               mode={pinMode}
