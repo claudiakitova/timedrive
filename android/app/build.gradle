@@ -15,7 +15,7 @@ android {
 
     defaultConfig {
         applicationId 'io.github.claudiakitova.timedrive'
-        minSdk 21
+        minSdk 24
         targetSdk 35
         versionCode major * 10000 + minor * 100 + patch
         versionName pkg.version
