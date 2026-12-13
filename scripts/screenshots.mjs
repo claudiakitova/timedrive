@@ -68,7 +68,7 @@ for (const [label, device] of [['se', devices['iPhone SE']], ['promax', devices[
   await ctx.addInitScript((l) => localStorage.setItem('timedrive.lang', l), lang);
   const page = await ctx.newPage();
   await page.goto('http://localhost:4173/');
-  await page.locator('.intro-top .bar-btn').last().click();
+  await page.locator('.screen-bar .bar-btn').last().click();
   await page.locator('.tabbar button').nth(4).click();
   await page.getByTestId('import-file').setInputFiles(file);
   await page.waitForTimeout(4200); // let the import toast fade
