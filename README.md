@@ -1,6 +1,6 @@
 # timedrive
 
-A day planner for Gleb Arkhangelsky's timedrive method, in English and Russian. It runs in the browser on a phone or a computer, works offline, and keeps everything on your device.
+A day planner for Gleb Arkhangelsky's Time Drive method, in English and Russian. It runs in the browser on a phone or a computer, works offline, and keeps everything on your device.
 
 <p>
   <img src="docs/screenshots/en-promax-plan.png" alt="Plan for the day" width="240">
@@ -65,7 +65,7 @@ Nothing is ever deleted outright: a deleted record gets a `deletedAt` date. That
 
 ## Not affiliated
 
-This is an independent app inspired by the timedrive method. It isn't connected to Gleb Arkhangelsky, Alpina Publisher or the makers of the original app, and it doesn't use their text, illustrations or icons. The tips are written for this app.
+This is an independent app inspired by the Time Drive method. It isn't connected to Gleb Arkhangelsky, Alpina Publisher or the makers of the original app, and it doesn't use their text, illustrations or icons. The tips are written for this app.
 
 ## License
 

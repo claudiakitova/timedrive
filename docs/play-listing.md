@@ -6,7 +6,7 @@ What goes into the Play Console for the Android app, so the next update can reus
 
 **App name** (30 max): timedrive: day planner
 
-**Short description** (80 max): A day planner for the timedrive method: frogs, elephants, steaks and a memoir.
+**Short description** (80 max): A day planner for the Time Drive method: frogs, elephants, steaks and a memoir.
 
 **Full description:**
 
@@ -28,7 +28,7 @@ The app is free and open source: github.com/claudiakitova/timedrive. It is an in
 
 **Название:** таймдрайв: ежедневник
 
-**Краткое описание:** Ежедневник по методу таймдрайв: лягушки, слоны, бифштексы и мемуары.
+**Краткое описание:** Ежедневник по методу «Тайм-драйв»: лягушки, слоны, бифштексы и мемуары.
 
 **Полное описание:**
 
