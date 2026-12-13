@@ -48,5 +48,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+          # Keeps .well-known/assetlinks.json, which the Android app needs.
+          include-hidden-files: true
       - id: deploy
         uses: actions/deploy-pages@v5
