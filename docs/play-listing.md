@@ -54,9 +54,13 @@ The app is free and open source: github.com/claudiakitova/timedrive. It is an in
 
 ## Data safety answers
 
-- Does the app collect or share user data? No. Everything is stored on the device. The optional Google Drive copy goes to the user's own Drive, chosen and controlled by them; the developer has no server and receives nothing.
-- Data encrypted in transit: yes (HTTPS to Google Drive when sync is on).
-- Can users ask for data to be deleted: data is on the device and in their own Drive; uninstalling or signing out and deleting the file removes it.
+As sent in Play Console on Dec 12, 2026. Google counts any data that leaves the phone as collected, even when it only goes to the user's own Google Drive.
+
+- Collects or shares user data: yes. Data type: App activity, other user-generated content (tasks, goals, memoir). Collected, not shared. Not processed ephemerally. Optional: only when the user turns on Google Drive sync. Purpose: app functionality.
+- Encrypted in transit: yes (HTTPS).
+- Accounts: the app doesn't create accounts. Users can sign in with an outside account: optional Sign in with Google, only to keep a copy in their own Google Drive.
+- Deletion requests: not answered (optional). Data is on the device and in the user's own Drive, and they delete it themselves.
+- Ads: no. Advertising ID: no. Sign-in needed to review the app: no. Health, financial, government features: none.
 
 ## Content rating
 
