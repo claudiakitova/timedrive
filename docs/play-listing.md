@@ -49,8 +49,8 @@ The app is free and open source: github.com/claudiakitova/timedrive. It is an in
 ## Store settings
 
 - Category: Productivity. Free. No ads. No in-app purchases.
-- Contact email: nubifere@gmail.com. Website: https://claudiakitova.github.io/timedrive/
-- Privacy policy: https://claudiakitova.github.io/timedrive/privacy.html
+- Contact email: nubifere@gmail.com. Website: https://timedrive.nubifere.com/
+- Privacy policy: https://timedrive.nubifere.com/privacy.html
 
 ## Data safety answers
 
