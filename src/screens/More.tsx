@@ -11,6 +11,7 @@ import { tips } from '../i18n/tips';
 import { useToast } from '../ui/data';
 import { useDriveSync } from '../sync/DriveSync';
 import { loadPin } from '../domain/pin';
+import { installHint } from '../domain/platform';
 import { PinFlow } from '../ui/Pin';
 import { Card, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
@@ -24,6 +25,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
   const fileInput = useRef<HTMLInputElement>(null);
   const snapshots = useLiveQuery(() => db.snapshots.orderBy('takenAt').reverse().toArray(), []) ?? [];
   const lastExport = useLiveQuery(() => getMeta<string>('lastExportAt'), []);
+  const [hint] = useState(() => installHint());
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const drive = useDriveSync();
   const [pinOn, setPinOn] = useState(() => loadPin() !== null);
@@ -221,7 +223,11 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
 
         <Card title={t.storage}>
           <p className="prose">{persisted ? t.persisted : t.notPersisted}{drive.state !== 'off' && ' ' + t.persistedDrive}</p>
-          <p className="prose muted">{t.installHint}</p>
+          {hint && (
+            <p className="prose muted">
+              {hint === 'ios' ? t.installHintIos : hint === 'android' ? t.installHintAndroid : t.installHintDesktop}
+            </p>
+          )}
         </Card>
 
         <footer className="about">

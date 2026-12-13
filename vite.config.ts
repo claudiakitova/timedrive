@@ -20,7 +20,7 @@ export default defineConfig({
       manifest: {
         name: 'timedrive',
         short_name: 'timedrive',
-        description: 'A day planner for the timedrive method: frogs, elephants, steaks and a memoir.',
+        description: 'A day planner for the Time Drive method: frogs, elephants, steaks and a memoir.',
         lang: 'en',
         start_url: base,
         scope: base,
