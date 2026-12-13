@@ -11,12 +11,12 @@ def (major, minor, patch) = pkg.version.tokenize('.').collect { it as int }
 
 android {
     namespace 'io.github.claudiakitova.timedrive'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'io.github.claudiakitova.timedrive'
         minSdk 24
-        targetSdk 35
+        targetSdk 36
         versionCode major * 10000 + minor * 100 + patch
         versionName pkg.version
     }
