@@ -1,7 +1,7 @@
 export const en = {
   appName: 'timedrive',
   dates: {
-    title: 'EEE, MMMM d, yyyy',
+    title: 'EEE, MMM d, yyyy',
     full: 'EEEE, MMMM d, yyyy',
     short: 'MMM d',
     shortYear: 'MMM d, yyyy',

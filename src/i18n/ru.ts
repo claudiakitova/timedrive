@@ -11,12 +11,12 @@ function plural(n: number, one: string, few: string, many: string) {
 export const ru: Strings = {
   appName: 'таймдрайв',
   dates: {
-    title: 'd MMMM yyyy, EEEE',
+    title: 'EEEEEE, d MMMM yyyy',
     full: 'EEEE, d MMMM yyyy',
     short: 'dd.MM',
     shortYear: 'dd.MM.yy',
-    weekFrom: 'd MMMM',
-    weekTo: 'd MMMM yyyy',
+    weekFrom: 'd MMM',
+    weekTo: 'd MMM yyyy',
   },
   tabs: { goals: 'Цели', plan: 'План', lists: 'Списки', memoir: 'Мемуары', more: 'Ещё' },
 
@@ -99,7 +99,7 @@ export const ru: Strings = {
   deleteTask: 'Удалить задачу',
   until: 'до',
 
-  goalsCurrent: 'Актуальные',
+  goalsCurrent: 'Текущие',
   goalsReached: 'Достигнутые',
   newElephant: 'Новый слон',
   elephantTitle: 'Какая большая цель?',
