@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { create, remove, reorder, update } from '../data/store';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { create, remove, reorder, setHighlight, update } from '../data/store';
 import { today } from '../domain/dates';
-import { alive, isDone, progress, steaksOf } from '../domain/plan';
+import { dayPlanFor, steakSlotIsEmpty, steaksByElephant, summarize } from '../domain/goals';
+import { alive, isDone } from '../domain/plan';
 import type { AllData, Elephant, ElephantStatus, Task } from '../domain/types';
 import { useI18n } from '../i18n';
 import { useTick } from '../ui/data';
@@ -20,6 +21,7 @@ export function Goals({ data }: { data: AllData }) {
     .filter((e) => (tab === 'current' ? e.status === 'active' : e.status === 'done'))
     .sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999') || a.createdAt.localeCompare(b.createdAt));
   const opened = data.elephants.find((e) => e.id === openId);
+  const steaksOfGoal = useMemo(() => steaksByElephant(data.tasks), [data.tasks]);
 
   return (
     <>
@@ -43,7 +45,7 @@ export function Goals({ data }: { data: AllData }) {
       <main className="screen">
         <section className="card">
           {list.map((e) => {
-            const p = progress(e.id, data.tasks);
+            const p = summarize(steaksOfGoal.get(e.id) ?? [], '');
             return (
               <div key={e.id} className={`row${e.status === 'done' ? ' done' : ''}`}>
                 <Check
@@ -79,7 +81,7 @@ export function Goals({ data }: { data: AllData }) {
         }}
       />
       <Sheet open={Boolean(opened)} onClose={() => setOpenId(null)} title={t.elephant}>
-        {opened && <ElephantDetail key={opened.id} elephant={opened} data={data} onClose={() => setOpenId(null)} />}
+        {opened && <ElephantDetail key={opened.id} elephant={opened} steaks={steaksOfGoal.get(opened.id) ?? []} data={data} onClose={() => setOpenId(null)} />}
       </Sheet>
     </>
   );
@@ -128,12 +130,50 @@ function NewElephant({ open, onClose, onCreated }: { open: boolean; onClose: () 
   );
 }
 
-function ElephantDetail({ elephant, data, onClose }: { elephant: Elephant; data: AllData; onClose: () => void }) {
+// "Do today": put the steak on today, and make it the steak of the day when
+// no steak is chosen for today yet. A chosen one is never replaced.
+async function doToday(steak: Task, data: AllData, day = today()) {
+  if (steak.date !== day) await update<Task>('tasks', steak.id, { date: day });
+  if (steakSlotIsEmpty(dayPlanFor(data.dayPlans, day), data.tasks)) await setHighlight(day, 'mainSteakId', steak.id);
+}
+
+// A text or date field that saves once, when the person is done with it: on
+// blur, or when the sheet closes while it still has focus. Saving on every
+// change wrote a whole record (and a whole copy toward Google Drive) per
+// keystroke, and half-typed dates such as 0002-06-11 along the way.
+function useCommit(initial: string, save: (value: string) => void) {
+  const value = useRef(initial);
+  const saved = useRef(initial);
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  const commit = () => {
+    if (value.current === saved.current) return;
+    saved.current = value.current;
+    saveRef.current(value.current);
+  };
+  const commitRef = useRef(commit);
+  useEffect(() => {
+    commitRef.current = commit;
+  });
+  useEffect(() => () => commitRef.current(), []);
+  return {
+    onChange: (e: { target: { value: string } }) => {
+      value.current = e.target.value;
+    },
+    onBlur: commit,
+  };
+}
+
+function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephant; steaks: Task[]; data: AllData; onClose: () => void }) {
   const { t, fmt } = useI18n();
   const tick = useTick();
-  const steaks = steaksOf(elephant.id, data.tasks);
-  const p = progress(elephant.id, data.tasks);
   const day = today();
+  const p = summarize(steaks, day);
+  const titleField = useCommit(elephant.title, (v) => v.trim() && void update<Elephant>('elephants', elephant.id, { title: v.trim() }));
+  const whyField = useCommit(elephant.why ?? '', (v) => void update<Elephant>('elephants', elephant.id, { why: v.trim() || undefined }));
+  const dateField = useCommit(elephant.targetDate ?? '', (v) => void update<Elephant>('elephants', elephant.id, { targetDate: v || undefined }));
 
   const setStatus = async (status: ElephantStatus) => {
     await update<Elephant>('elephants', elephant.id, { status });
@@ -147,14 +187,14 @@ function ElephantDetail({ elephant, data, onClose }: { elephant: Elephant; data:
           className="title-input"
           defaultValue={elephant.title}
           aria-label={t.elephantTitle}
-          onBlur={(e) => e.target.value.trim() && e.target.value !== elephant.title && void update<Elephant>('elephants', elephant.id, { title: e.target.value.trim() })}
+          {...titleField}
         />
         <label className="group-row column">
           <span>{t.elephantWhy}</span>
           <textarea
             defaultValue={elephant.why ?? ''}
             rows={2}
-            onBlur={(e) => e.target.value !== (elephant.why ?? '') && void update<Elephant>('elephants', elephant.id, { why: e.target.value.trim() || undefined })}
+            {...whyField}
           />
         </label>
         <label className="group-row between">
@@ -163,7 +203,7 @@ function ElephantDetail({ elephant, data, onClose }: { elephant: Elephant; data:
             type="date"
             defaultValue={elephant.targetDate ?? ''}
             aria-label={t.targetDate}
-            onChange={(e) => void update<Elephant>('elephants', elephant.id, { targetDate: e.target.value || undefined })}
+            {...dateField}
           />
         </label>
       </div>
@@ -181,7 +221,7 @@ function ElephantDetail({ elephant, data, onClose }: { elephant: Elephant; data:
                 <span className="row-title">{s.title}</span>
                 {s.date && <span className="row-sub">{t.scheduledFor(fmt(s.date, t.dates.short))}</span>}
                 {!isDone(s) && s.date !== day && (
-                  <button type="button" className="pill small start" onClick={() => void update<Task>('tasks', s.id, { date: day })}>
+                  <button type="button" className="pill small start" onClick={() => void doToday(s, data, day)}>
                     {t.sendToday}
                   </button>
                 )}
