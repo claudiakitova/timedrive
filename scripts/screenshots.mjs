@@ -51,7 +51,7 @@ const data = {
   dailyChecks: [],
   dayPlans: [rec({ id: day(0), date: day(0), mainTaskId: main.id, frogId: tasks[5].id, mainSteakId: tasks[9].id })],
   memoir: [
-    rec({ date: day(-1), text: L('Gave a talk at the conference. People came up afterwards with questions.', 'Выступил на конференции, после доклада подходили с вопросами.') }),
+    rec({ date: day(-1), text: L('Gave a talk at the conference. People came up afterwards with questions.', 'Выступила на конференции, после доклада подходили с вопросами.') }),
     rec({ date: day(-3), text: L('Went to the theatre, loved the set design and the music.', 'Сходили в театр, понравились декорации и музыка.') }),
     rec({ date: day(-8), text: L('Finished the calligraphy course.', 'Закончила курс каллиграфии.') }),
   ],
