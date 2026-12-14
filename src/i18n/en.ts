@@ -48,6 +48,13 @@ export const en = {
 
   leftBehind: (n: number) => (n === 1 ? '1 unfinished task from earlier days' : `${n} unfinished tasks from earlier days`),
   moveHere: 'Move to today',
+  chooseWhatToTake: 'Choose what to take',
+  freshTitle: 'From earlier days',
+  freshHint: 'Pick up to three to do today. The rest can wait in the inbox without a date.',
+  freshPicked: (n: number) => `${n} of 3 picked`,
+  takeToday: 'Take for today',
+  restToInbox: 'Send the rest to the inbox',
+  showAll: (n: number) => `Show all ${n}`,
 
   eveningPrompt: 'What went well today?',
   eveningPlaceholder: 'Write one good thing…',
