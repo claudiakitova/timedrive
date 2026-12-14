@@ -68,18 +68,21 @@ export function Lists({ data }: { data: AllData }) {
       <main className="screen">
         <Card title={t.frogs} hint={t.frogsHint}>
           {frogPage.shown.map((f) => (
-            <div key={f.id} className="row-wrap">
+            <div key={f.id} className="row-wrap lists-frog">
               <TaskRow task={f} onOpen={(task) => setDraft({ task })} extra={t.waiting(frogAgeDays(f, day))} />
-              {frogPlan !== f.id && (
+              {frogPlan === f.id ? (
+                <span className="lists-today is-chosen">{t.todaysFrog}</span>
+              ) : (
                 <button
                   type="button"
-                  className="pill small inset"
+                  className="lists-today"
+                  aria-label={t.eatToday(f.title)}
                   onClick={() => {
                     void update<Task>('tasks', f.id, { date: day });
                     void setHighlight(day, 'frogId', f.id);
                   }}
                 >
-                  {t.eatToday}
+                  <span>{t.eatTodayShort}</span>
                 </button>
               )}
             </div>
