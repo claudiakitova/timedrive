@@ -20,7 +20,7 @@ import { useTick } from '../ui/data';
 import { Badge, IconCalendar, IconLeft, IconPlus, IconRight } from '../ui/icons';
 import { Card, Check, Segmented, Sheet } from '../ui/parts';
 import { TaskRow } from '../ui/TaskRow';
-import { chosenIds, followToday, isEvening, steakChoices } from '../domain/day';
+import { chosenIds, doneOn, followToday, isEvening, steakChoices } from '../domain/day';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
@@ -79,8 +79,13 @@ export function Plan({ data }: { data: AllData }) {
   const daily = useMemo(() => dailyFor(data.dailyItems, data.dailyChecks, day), [data.dailyItems, data.dailyChecks, day]);
   const showsToday = days.includes(realToday);
   const behind = useMemo(() => (showsToday ? leftBehind(data.tasks, realToday) : []), [showsToday, data.tasks, realToday]);
-  const showEvening =
-    mode === 'day' && day === realToday && isEvening(now) && !data.memoir.some((m) => alive(m) && m.date === day);
+  // In the evening the day's question comes first, with what got done.
+  const showEvening = mode === 'day' && day === realToday && isEvening(now);
+  const savedTonight = useMemo(
+    () => (showEvening ? data.memoir.filter((m) => alive(m) && m.date === day).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : []),
+    [showEvening, data.memoir, day],
+  );
+  const doneSoFar = useMemo(() => (showEvening ? doneOn(data.tasks, day, hl) : undefined), [showEvening, data.tasks, day, hl]);
 
   const title =
     mode === 'day'
@@ -147,6 +152,8 @@ export function Plan({ data }: { data: AllData }) {
             <IconRight />
           </button>
         </nav>
+
+        {showEvening && doneSoFar && <EveningCard day={day} saved={savedTonight} done={doneSoFar} />}
 
         {behind.length > 0 && (
           <div className="banner">
@@ -216,8 +223,6 @@ export function Plan({ data }: { data: AllData }) {
           </Card>
         )}
 
-        {showEvening && <EveningPrompt day={day} />}
-
         {mode === 'day' && day === realToday && tips.length > 0 && (
           <aside className="tip">
             <strong>{t.tipOfDay}</strong>
@@ -242,23 +247,46 @@ export function Plan({ data }: { data: AllData }) {
   );
 }
 
-function EveningPrompt({ day }: { day: ISODate }) {
+function EveningCard({ day, saved, done }: { day: ISODate; saved: MemoirEntry[]; done: ReturnType<typeof doneOn> }) {
   const { t } = useI18n();
   const [text, setText] = useState('');
+  const [adding, setAdding] = useState(false);
+  const parts = (['main', 'frog', 'steak'] as const).filter((k) => done[k]).map((k) => t.doneParts[k]);
+  const writing = adding || saved.length === 0;
   return (
-    <form
-      className="card evening"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (text.trim()) void create<MemoirEntry>('memoir', { date: day, text: text.trim() });
-      }}
-    >
-      <h2 className="evening-q">{t.eveningPrompt}</h2>
-      <div className="quick-add">
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.eveningPlaceholder} aria-label={t.eveningPrompt} />
-        <button type="submit" className="link-btn">{t.save}</button>
-      </div>
-    </form>
+    <section className="card evening plan-evening" aria-label={t.eveningPrompt}>
+      <h2 className="evening-q">{saved.length > 0 ? t.savedToMemoir : t.eveningPrompt}</h2>
+      {done.count > 0 && <p className="plan-done-line">{t.doneToday(done.count, parts)}</p>}
+      {saved.length > 0 && (
+        <ul className="plan-saved">
+          {saved.map((m) => (
+            <li key={m.id}>{m.text}</li>
+          ))}
+        </ul>
+      )}
+      {writing ? (
+        <form
+          className="quick-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const v = text.trim();
+            if (!v) return;
+            void create<MemoirEntry>('memoir', { date: day, text: v });
+            setText('');
+            setAdding(false);
+          }}
+        >
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.eveningPlaceholder} aria-label={t.eveningPrompt} enterKeyHint="done" />
+          <button type="submit" className="link-btn">{t.save}</button>
+        </form>
+      ) : (
+        <div className="plan-evening-more">
+          <button type="button" className="link-btn" onClick={() => setAdding(true)}>
+            {t.addAnother}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 

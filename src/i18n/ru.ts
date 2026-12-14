@@ -61,6 +61,13 @@ export const ru: Strings = {
 
   eveningPrompt: 'Что сегодня получилось?',
   eveningPlaceholder: 'Запишите одно хорошее…',
+  savedToMemoir: 'Сохранено в мемуарах',
+  addAnother: 'Добавить ещё',
+  doneToday: (n, parts) =>
+    `Сделано сегодня: ${n} ${plural(n, 'задача', 'задачи', 'задач')}` +
+    (parts.length ? `, среди них ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} и ${parts[parts.length - 1]}`}` : '') +
+    '.',
+  doneParts: { main: 'главное дело', frog: 'лягушка', steak: 'бифштекс' },
 
   task: 'Задача',
   newTask: 'Новая задача',

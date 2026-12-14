@@ -505,3 +505,8 @@ h1, h2 { margin: 0; }
 .plan-empty-steak { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; color: var(--muted); }
 .plan-empty-steak p { margin: 0; line-height: 1.4; }
 a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; text-decoration: none; }
+.plan-done-line { margin: 0; padding: 0 14px 8px; color: var(--muted); font-size: 0.9rem; }
+.plan-saved { margin: 0; padding: 0 14px 10px 32px; line-height: 1.45; }
+.plan-saved li { overflow-wrap: break-word; }
+.plan-evening-more { display: flex; justify-content: flex-end; padding: 0 10px 4px; border-top: 1px solid var(--line); }
+.plan-evening-more .link-btn { min-height: 44px; }

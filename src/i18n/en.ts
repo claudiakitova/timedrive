@@ -51,6 +51,13 @@ export const en = {
 
   eveningPrompt: 'What went well today?',
   eveningPlaceholder: 'Write one good thing…',
+  savedToMemoir: 'Saved to Memoir',
+  addAnother: 'Add another',
+  doneToday: (n: number, parts: string[]) =>
+    `Done today: ${n === 1 ? '1 task' : `${n} tasks`}` +
+    (parts.length ? `, including ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`}` : '') +
+    '.',
+  doneParts: { main: 'the main task', frog: 'the frog', steak: 'the steak' },
 
   task: 'Task',
   newTask: 'New task',
