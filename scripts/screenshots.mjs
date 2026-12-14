@@ -80,7 +80,7 @@ for (const [label, device] of [['se', devices['iPhone SE']], ['promax', devices[
   await tab(1); await shot('plan');
   await page.locator('.seg-dark button').nth(1).click(); await shot('week');
   await tab(0); await shot('goals');
-  await page.locator('.card .row-main').first().click(); await shot('elephant');
+  await page.locator('.card .goal-row').first().click(); await shot('elephant');
   await page.keyboard.press('Escape');
   await tab(2); await shot('lists');
   await tab(3); await shot('memoir');
