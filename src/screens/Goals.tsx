@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create, remove, reorder, setHighlight, update } from '../data/store';
 import { today } from '../domain/dates';
-import { dayPlanFor, steakSlotIsEmpty, steaksByElephant, summarize } from '../domain/goals';
-import { alive, isDone } from '../domain/plan';
+import { dayPlanFor, goalsByStatus, readyToFinish, steakSlotIsEmpty, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
+import { isDone } from '../domain/plan';
 import type { AllData, Elephant, ElephantStatus, Task } from '../domain/types';
 import { useI18n } from '../i18n';
 import { useTick } from '../ui/data';
@@ -11,17 +11,29 @@ import { Check, Empty, QuickAdd, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
 
 export function Goals({ data }: { data: AllData }) {
-  const { t, fmt } = useI18n();
+  const { t } = useI18n();
   const [tab, setTab] = useState<'current' | 'reached'>('current');
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [showDropped, setShowDropped] = useState(false);
 
-  const list = data.elephants
-    .filter(alive)
-    .filter((e) => (tab === 'current' ? e.status === 'active' : e.status === 'done'))
-    .sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999') || a.createdAt.localeCompare(b.createdAt));
-  const opened = data.elephants.find((e) => e.id === openId);
+  const day = today();
+  const lists = useMemo(() => goalsByStatus(data.elephants), [data.elephants]);
   const steaksOfGoal = useMemo(() => steaksByElephant(data.tasks), [data.tasks]);
+  const dayPlan = dayPlanFor(data.dayPlans, day);
+  const list = tab === 'current' ? lists.active : lists.done;
+  const opened = data.elephants.find((e) => e.id === openId);
+
+  const row = (e: Elephant, withNext: boolean) => (
+    <GoalRow
+      key={e.id}
+      goal={e}
+      summary={summarize(steaksOfGoal.get(e.id) ?? [], day, dayPlan)}
+      withNext={withNext}
+      onOpen={() => setOpenId(e.id)}
+      onDoToday={(s) => void doToday(s, data, day)}
+    />
+  );
 
   return (
     <>
@@ -44,32 +56,28 @@ export function Goals({ data }: { data: AllData }) {
       />
       <main className="screen">
         <section className="card">
-          {list.map((e) => {
-            const p = summarize(steaksOfGoal.get(e.id) ?? [], '');
-            return (
-              <div key={e.id} className={`row${e.status === 'done' ? ' done' : ''}`}>
-                <Check
-                  checked={e.status === 'done'}
-                  onChange={(v) => void update<Elephant>('elephants', e.id, { status: v ? 'done' : 'active' })}
-                  label={e.title}
-                />
-                <button type="button" className="row-main" onClick={() => setOpenId(e.id)}>
-                  <span className="row-text">
-                    <span className="row-title">{e.title}</span>
-                    {p.total > 0 && (
-                      <span className="progress" aria-label={t.progress(p.done, p.total)}>
-                        <span className="bar"><span style={{ width: `${(100 * p.done) / p.total}%` }} /></span>
-                        <span className="row-sub">{t.progress(p.done, p.total)}</span>
-                      </span>
-                    )}
-                  </span>
-                  {e.targetDate && <span className="row-when">{fmt(e.targetDate, t.dates.shortYear)}</span>}
-                </button>
-              </div>
-            );
-          })}
+          {list.map((e) => row(e, tab === 'current'))}
           {list.length === 0 && <Empty>{tab === 'current' ? t.noElephants : t.noReached}</Empty>}
         </section>
+        {tab === 'reached' && lists.dropped.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="link-btn goal-dropped-toggle"
+              aria-expanded={showDropped}
+              aria-controls="goals-dropped"
+              onClick={() => setShowDropped((v) => !v)}
+            >
+              {t.goalsDroppedCount(lists.dropped.length)}
+            </button>
+            {showDropped && (
+              <section className="card" id="goals-dropped" aria-label={t.goalsDropped}>
+                <p className="card-hint">{t.goalsDroppedHint}</p>
+                {lists.dropped.map((e) => row(e, false))}
+              </section>
+            )}
+          </>
+        )}
       </main>
 
       <NewElephant
@@ -84,6 +92,68 @@ export function Goals({ data }: { data: AllData }) {
         {opened && <ElephantDetail key={opened.id} elephant={opened} steaks={steaksOfGoal.get(opened.id) ?? []} data={data} onClose={() => setOpenId(null)} />}
       </Sheet>
     </>
+  );
+}
+
+// One goal: its name, how far along it is, and, for current goals, the next
+// step with a way to put it on today.
+function GoalRow({
+  goal,
+  summary: p,
+  withNext,
+  onOpen,
+  onDoToday,
+}: {
+  goal: Elephant;
+  summary: GoalSummary;
+  withNext: boolean;
+  onOpen: () => void;
+  onDoToday: (steak: Task) => void;
+}) {
+  const { t, fmt } = useI18n();
+  const next = p.next;
+  return (
+    <div className="row-wrap">
+      <button type="button" className="row goal-row" onClick={onOpen}>
+        <span className="row-text">
+          <span className="row-title">{goal.title}</span>
+          {p.total > 0 && (
+            <span className="progress">
+              <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * p.done) / p.total}%` }} /></span>
+              <span className="row-sub">{t.progress(p.done, p.total)}</span>
+            </span>
+          )}
+        </span>
+        {goal.targetDate && <span className="row-when">{fmt(goal.targetDate, t.dates.shortYear)}</span>}
+      </button>
+      {withNext && (
+        <div className="goal-next">
+          {next.kind === 'next' && (
+            <>
+              <span className="goal-next-text">{t.goalNext(next.steak.title)}</span>
+              <button type="button" className="pill goal-do" aria-label={t.goalDoTodayNamed(next.steak.title)} onClick={() => onDoToday(next.steak)}>
+                {t.sendToday}
+              </button>
+            </>
+          )}
+          {next.kind === 'today' && <span className="goal-next-text on-today">{t.goalToday(next.steak.title)}</span>}
+          {next.kind === 'steakOfDay' && <span className="goal-next-text on-today">{t.goalSteakOfDay(next.steak.title)}</span>}
+          {next.kind === 'none' && (
+            <button type="button" className="link-btn goal-link" aria-label={t.goalAddNextNamed(goal.title)} onClick={onOpen}>
+              {t.goalAddNext}
+            </button>
+          )}
+          {next.kind === 'allDone' && (
+            <>
+              <span className="goal-next-text">{t.goalAllDone}</span>
+              <button type="button" className="link-btn goal-link" aria-label={t.goalFinishOrAddNamed(goal.title)} onClick={onOpen}>
+                {t.goalFinishOrAdd}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -175,6 +245,11 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
   const whyField = useCommit(elephant.why ?? '', (v) => void update<Elephant>('elephants', elephant.id, { why: v.trim() || undefined }));
   const dateField = useCommit(elephant.targetDate ?? '', (v) => void update<Elephant>('elephants', elephant.id, { targetDate: v || undefined }));
 
+  // Finishing or dropping a whole goal is never one tap: the person says it
+  // twice, in plain words, unless the app itself asked because the last steak
+  // is done.
+  const [confirm, setConfirm] = useState<'done' | 'dropped' | null>(null);
+  const finish = readyToFinish(elephant, steaks);
   const setStatus = async (status: ElephantStatus) => {
     await update<Elephant>('elephants', elephant.id, { status });
     onClose();
@@ -243,13 +318,32 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
         />
       </section>
 
-      {elephant.status === 'active' ? (
-        <>
-          <button type="button" className="wide-btn primary" onClick={() => void setStatus('done')}>{t.markReached}</button>
-          <button type="button" className="wide-btn danger" onClick={() => void setStatus('dropped')}>{t.dropElephant}</button>
-        </>
-      ) : (
+      {elephant.status !== 'active' ? (
         <button type="button" className="wide-btn" onClick={() => void setStatus('active')}>{t.markActive}</button>
+      ) : confirm ? (
+        <div className="goal-confirm" role="group" aria-labelledby="goal-confirm-q">
+          <p id="goal-confirm-q">{confirm === 'done' ? t.confirmReached(elephant.title) : t.confirmDrop(elephant.title)}</p>
+          <button
+            type="button"
+            className={`wide-btn ${confirm === 'done' ? 'primary' : 'danger'}`}
+            onClick={() => void setStatus(confirm)}
+          >
+            {confirm === 'done' ? t.confirmReachedYes : t.confirmDropYes}
+          </button>
+          <button type="button" className="wide-btn" onClick={() => setConfirm(null)} autoFocus>{t.cancel}</button>
+        </div>
+      ) : (
+        <>
+          {finish ? (
+            <div className="goal-confirm" role="group" aria-labelledby="goal-finish-q">
+              <p id="goal-finish-q">{t.goalAllDone}</p>
+              <button type="button" className="wide-btn primary" onClick={() => void setStatus('done')}>{t.markReached}</button>
+            </div>
+          ) : (
+            <button type="button" className="wide-btn primary" onClick={() => setConfirm('done')}>{t.markReached}</button>
+          )}
+          <button type="button" className="wide-btn danger" onClick={() => setConfirm('dropped')}>{t.dropElephant}</button>
+        </>
       )}
     </>
   );

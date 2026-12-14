@@ -500,3 +500,15 @@ h1, h2 { margin: 0; }
 .pin-sheet .pin-key { width: 64px; height: 64px; font-size: 1.5rem; }
 .pin-sheet .pin-title { margin-top: 0; }
 .pin-sheet .pin-error { margin: 6px 0; }
+
+/* Goals, round 1 */
+.goal-row { cursor: pointer; }
+.goal-next { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 0 14px 8px; margin-top: -4px; }
+.goal-next-text { flex: 1 1 160px; min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.goal-next-text.on-today { color: var(--blue); font-weight: 600; }
+.goal-do { flex: none; display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; }
+.goal-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; white-space: normal; text-align: left; }
+.goal-dropped-toggle { display: flex; align-items: center; min-height: 44px; margin: 0 4px 10px; color: var(--accent); }
+.goal-confirm { margin-bottom: 12px; padding: 14px 14px 2px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+.goal-confirm p { margin: 0 0 12px; line-height: 1.4; }
+@media (prefers-color-scheme: dark) { .goal-next-text.on-today { color: #7aa7ff; } }
