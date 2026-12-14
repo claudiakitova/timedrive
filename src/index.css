@@ -500,3 +500,8 @@ h1, h2 { margin: 0; }
 .pin-sheet .pin-key { width: 64px; height: 64px; font-size: 1.5rem; }
 .pin-sheet .pin-title { margin-top: 0; }
 .pin-sheet .pin-error { margin: 6px 0; }
+/* Plan, round 1 */
+.dot.dot-square { border-radius: 2px; }
+.plan-empty-steak { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; color: var(--muted); }
+.plan-empty-steak p { margin: 0; line-height: 1.4; }
+a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; text-decoration: none; }

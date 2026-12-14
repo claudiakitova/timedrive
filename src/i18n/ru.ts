@@ -45,6 +45,9 @@ export const ru: Strings = {
   steakOfDay: 'Бифштекс дня',
   nothingToChoose: 'Пока не из чего выбрать. Сначала добавьте задачу.',
   unpin: 'Открепить',
+  editTask: 'Изменить задачу',
+  steaksFromGoals: 'Бифштексы это шаги ваших целей. Добавьте шаг в «Целях».',
+  openGoals: 'Открыть цели',
 
   rigidTasks: 'Жёсткие задачи',
   flexibleTasks: 'Гибкие задачи',

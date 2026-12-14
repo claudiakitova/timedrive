@@ -35,6 +35,9 @@ export const en = {
   steakOfDay: 'Steak of the day',
   nothingToChoose: 'Nothing to choose yet. Add a task first.',
   unpin: 'Unpin',
+  editTask: 'Edit the task',
+  steaksFromGoals: 'Steaks are the steps of your goals. Add one in Goals.',
+  openGoals: 'Open Goals',
 
   rigidTasks: 'Rigid tasks',
   flexibleTasks: 'Flexible tasks',

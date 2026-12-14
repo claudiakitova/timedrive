@@ -20,7 +20,7 @@ import { useTick } from '../ui/data';
 import { Badge, IconCalendar, IconLeft, IconPlus, IconRight } from '../ui/icons';
 import { Card, Check, Segmented, Sheet } from '../ui/parts';
 import { TaskRow } from '../ui/TaskRow';
-import { followToday, isEvening, steakChoices } from '../domain/day';
+import { chosenIds, followToday, isEvening, steakChoices } from '../domain/day';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
@@ -65,9 +65,17 @@ export function Plan({ data }: { data: AllData }) {
   // Everything below is worked out from the data only when the data or the
   // day changes, not on every keystroke or tick of a sheet.
   const days = useMemo(() => (mode === 'day' ? [day] : weekOf(day)), [mode, day]);
-  const { rigid, flexible } = useMemo(() => tasksForDays(data.tasks, days), [data.tasks, days]);
   const plan = useMemo(() => data.dayPlans.find((p) => p.date === day && alive(p)), [data.dayPlans, day]);
   const hl = useMemo(() => highlights(plan, data.tasks), [plan, data.tasks]);
+  // The main task, frog and steak sit in the top card on a day; the lists
+  // below leave them out so each shows once. The week has no top card, so
+  // there they stay in the lists.
+  const { rigid, flexible } = useMemo(() => {
+    const all = tasksForDays(data.tasks, days);
+    if (mode !== 'day') return all;
+    const chosen = chosenIds(hl);
+    return { rigid: all.rigid.filter((x) => !chosen.has(x.id)), flexible: all.flexible.filter((x) => !chosen.has(x.id)) };
+  }, [data.tasks, days, mode, hl]);
   const daily = useMemo(() => dailyFor(data.dailyItems, data.dailyChecks, day), [data.dailyItems, data.dailyChecks, day]);
   const showsToday = days.includes(realToday);
   const behind = useMemo(() => (showsToday ? leftBehind(data.tasks, realToday) : []), [showsToday, data.tasks, realToday]);
@@ -160,6 +168,7 @@ export function Plan({ data }: { data: AllData }) {
                       <span className="row-label">{label}</span>
                       <span className="row-title">{task.title}</span>
                     </span>
+                    {task.kind === 'rigid' && task.time && <span className="row-when">{task.time}</span>}
                   </button>
                   <Check checked={isDone(task)} onChange={(v) => void tick(task, v)} label={task.title} />
                 </div>
@@ -218,7 +227,17 @@ export function Plan({ data }: { data: AllData }) {
       </main>
 
       <TaskEditor draft={draft} data={data} onClose={() => setDraft(null)} />
-      <Picker slot={picking} day={day} data={data} current={picking ? hl[picking] : undefined} onClose={() => setPicking(null)} />
+      <Picker
+        slot={picking}
+        day={day}
+        data={data}
+        current={picking ? hl[picking] : undefined}
+        onClose={() => setPicking(null)}
+        onEdit={(task) => {
+          setPicking(null);
+          open(task);
+        }}
+      />
     </>
   );
 }
@@ -243,17 +262,19 @@ function EveningPrompt({ day }: { day: ISODate }) {
   );
 }
 
-function Picker({ slot, day, data, current, onClose }: { slot: Slot | null; day: ISODate; data: AllData; current?: Task; onClose: () => void }) {
+type PickerProps = { day: ISODate; data: AllData; current?: Task; onClose: () => void; onEdit: (task: Task) => void };
+
+function Picker({ slot, ...rest }: PickerProps & { slot: Slot | null }) {
   const { t } = useI18n();
   const title = slot === 'main' ? t.mainOfDay : slot === 'frog' ? t.frogOfDay : slot === 'steak' ? t.steakOfDay : '';
   return (
-    <Sheet open={Boolean(slot)} onClose={onClose} title={title}>
-      {slot && <PickerBody key={slot} slot={slot} day={day} data={data} current={current} onClose={onClose} />}
+    <Sheet open={Boolean(slot)} onClose={rest.onClose} title={title}>
+      {slot && <PickerBody key={slot} slot={slot} {...rest} />}
     </Sheet>
   );
 }
 
-function PickerBody({ slot, day, data, current, onClose }: { slot: Slot; day: ISODate; data: AllData; current?: Task; onClose: () => void }) {
+function PickerBody({ slot, day, data, current, onClose, onEdit }: PickerProps & { slot: Slot }) {
   const { t } = useI18n();
   const [text, setText] = useState('');
 
@@ -311,8 +332,25 @@ function PickerBody({ slot, day, data, current, onClose }: { slot: Slot; day: IS
             </span>
           </button>
         ))}
-        {candidates.length === 0 && <p className="row placeholder static">{t.nothingToChoose}</p>}
+        {candidates.length === 0 && slot !== 'steak' && <p className="row placeholder static">{t.nothingToChoose}</p>}
+        {candidates.length === 0 && slot === 'steak' && (
+          <div className="plan-empty-steak">
+            <p>{t.steaksFromGoals}</p>
+            <a
+              className="pill"
+              href="#/goals"
+              onClick={() => onClose()}
+            >
+              {t.openGoals}
+            </a>
+          </div>
+        )}
       </div>
+      {current && (
+        <button type="button" className="wide-btn" onClick={() => onEdit(current)}>
+          {t.editTask}
+        </button>
+      )}
       {current && (
         <button
           type="button"
