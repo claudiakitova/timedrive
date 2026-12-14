@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../data/db';
-import { getMeta, importBackup, readRaw, restoreSnapshot, setMeta } from '../data/store';
+import { getMeta, importBackup, listSnapshots, readRaw, restoreSnapshot, setMeta } from '../data/store';
 import { BackupError, countRecords, describeSkipped, makeBackup, parseBackup } from '../domain/backup';
 import { today } from '../domain/dates';
 import { tipIndexFor } from '../domain/plan';
@@ -23,7 +22,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
   const { t, lang, setLang } = useI18n();
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
-  const snapshots = useLiveQuery(() => db.snapshots.orderBy('takenAt').reverse().toArray(), []) ?? [];
+  const snapshots = useLiveQuery(() => listSnapshots(), []) ?? [];
   const lastExport = useLiveQuery(() => getMeta<string>('lastExportAt'), []);
   const [hint] = useState(() => installHint());
   const [persisted, setPersisted] = useState<boolean | null>(null);
@@ -213,7 +212,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
                 className="pill small"
                 onClick={async () => {
                   if (!window.confirm(t.restoreQ)) return;
-                  await restoreSnapshot(s.id!);
+                  await restoreSnapshot(s.id);
                   toast(t.restored);
                 }}
               >

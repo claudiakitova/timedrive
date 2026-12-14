@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeBackup, parseBackup } from '../domain/backup';
 import { dailyFor, tasksForDays } from '../domain/plan';
@@ -9,11 +10,13 @@ import {
   dailySnapshot,
   importBackup,
   KEEP_SNAPSHOTS,
+  listSnapshots,
   readAll,
   readRaw,
   remove,
   restoreSnapshot,
   setDone,
+  syncSnapshot,
   takeSnapshot,
   toggleDaily,
 } from './store';
@@ -139,13 +142,70 @@ describe('damaged records already in the database', () => {
 });
 
 describe('database versions', () => {
-  // When version 2 arrives: create a database with a copy of version 1's
-  // stores, fill it, close it, reopen it as PlannerDB and check every
-  // record survived. This test pins version 1 so that work can start from it.
-  it('opens at version 1 with every table', async () => {
-    expect(d.verno).toBe(1);
+  it('opens at version 2 with every table', async () => {
+    expect(d.verno).toBe(2);
     expect(d.tables.map((t) => t.name).sort()).toEqual(
       ['dailyChecks', 'dailyItems', 'dayPlans', 'elephants', 'memoir', 'meta', 'rewards', 'snapshots', 'tasks'],
     );
+  });
+
+  it('upgrades a version 1 database and keeps every record and copy', async () => {
+    // Version 1's stores, exactly as shipped.
+    const name = `v1-${crypto.randomUUID()}`;
+    const old = new Dexie(name);
+    old.version(1).stores({
+      tasks: 'id, date, elephantId, tag, updatedAt',
+      elephants: 'id, status, updatedAt',
+      dailyItems: 'id, updatedAt',
+      dailyChecks: 'id, date, dailyItemId, updatedAt',
+      dayPlans: 'id, updatedAt',
+      memoir: 'id, date, updatedAt',
+      rewards: 'id, afterTaskId, updatedAt',
+      snapshots: '++id, takenAt',
+      meta: 'key',
+    });
+    const task: Task = { id: 't', title: 'kept', kind: 'flexible', createdAt: T, updatedAt: T };
+    const copy = emptyData();
+    copy.tasks.push({ ...task, title: 'in the copy' });
+    await old.table('tasks').put(task);
+    await old.table('snapshots').add({ takenAt: '2026-12-01T08:00:00.000Z', reason: 'daily', records: 1, data: copy });
+    await old.table('snapshots').add({ takenAt: '2026-12-02T08:00:00.000Z', reason: 'before-import', records: 1, data: copy });
+    await old.table('meta').put({ key: 'lastExportAt', value: T });
+    old.close();
+
+    const now = new PlannerDB(name);
+    await now.open();
+    expect(now.verno).toBe(2);
+    expect((await readAll(now)).tasks).toEqual([task]);
+    const list = await listSnapshots(now);
+    expect(list.map((s) => [s.takenAt, s.reason, s.records])).toEqual([
+      ['2026-12-02T08:00:00.000Z', 'before-import', 1],
+      ['2026-12-01T08:00:00.000Z', 'daily', 1],
+    ]);
+    expect((await now.meta.get('lastExportAt'))?.value).toBe(T);
+    // A copy listed from the index restores whole.
+    await restoreSnapshot(list[1].id, now);
+    expect((await readAll(now)).tasks.map((t) => t.title)).toEqual(['in the copy']);
+    now.close();
+  });
+});
+
+describe('the list of copies', () => {
+  it('lists every copy newest first, with date, reason and size', async () => {
+    await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
+    await takeSnapshot('daily', d);
+    await create<Task>('tasks', { title: 'y', kind: 'flexible' }, d);
+    await takeSnapshot('before-import', d);
+    const list = await listSnapshots(d);
+    expect(list.map((s) => [s.reason, s.records])).toEqual([['before-import', 2], ['daily', 1]]);
+    const whole = await d.snapshots.orderBy('takenAt').reverse().toArray();
+    expect(list).toEqual(whole.map(({ id, takenAt, reason, records }) => ({ id, takenAt, reason, records })));
+  });
+
+  it('takes at most one copy an hour before syncing', async () => {
+    await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
+    await syncSnapshot(d);
+    await syncSnapshot(d);
+    expect((await listSnapshots(d)).map((s) => s.reason)).toEqual(['before-sync']);
   });
 });

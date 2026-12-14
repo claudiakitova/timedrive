@@ -4,7 +4,7 @@
 import { dailyCheckId, moveToDay, reorder as reorderSteaks } from '../domain/plan';
 import { checkData, merge, countRecords, type BackupFile } from '../domain/backup';
 import { TABLES, emptyData, type AllData, type DayPlan, type ISODate, type Task, type TableName } from '../domain/types';
-import { db, type PlannerDB, type Snapshot } from './db';
+import { db, type PlannerDB, type Snapshot, type SnapshotInfo } from './db';
 
 const now = () => new Date().toISOString();
 export const newId = () => crypto.randomUUID();
@@ -107,20 +107,33 @@ export async function takeSnapshot(reason: Snapshot['reason'], d = db) {
   if (all.length > KEEP_SNAPSHOTS) await d.snapshots.bulkDelete(all.slice(0, all.length - KEEP_SNAPSHOTS));
 }
 
+const INFO_INDEX = '[takenAt+reason+records]';
+
+// The copies, newest first: date, reason and size, read from an index so no
+// copy's data is loaded. Restoring one still restores all of its data.
+export async function listSnapshots(d = db): Promise<SnapshotInfo[]> {
+  return d.transaction('r', d.snapshots, async () => {
+    const keys = (await d.snapshots.orderBy(INFO_INDEX).reverse().keys()) as unknown as [string, Snapshot['reason'], number][];
+    const ids = await d.snapshots.orderBy(INFO_INDEX).reverse().primaryKeys();
+    return keys.map(([takenAt, reason, records], i) => ({ id: ids[i] as number, takenAt, reason, records }));
+  });
+}
+
 // A copy before a sync changes this device's data, at most one an hour so a
 // busy day of syncing doesn't push the older copies out.
 export async function syncSnapshot(d = db) {
-  const last = await d.snapshots.where('takenAt').above(new Date(Date.now() - 3_600_000).toISOString()).filter((s) => s.reason === 'before-sync').count();
-  if (last === 0) await takeSnapshot('before-sync', d);
+  const since = new Date(Date.now() - 3_600_000).toISOString();
+  const recent = (await listSnapshots(d)).some((s) => s.reason === 'before-sync' && s.takenAt > since);
+  if (!recent) await takeSnapshot('before-sync', d);
 }
 
 // One snapshot a day, taken the first time the app opens that day.
 export async function dailySnapshot(d = db) {
-  const last = await d.snapshots.orderBy('takenAt').last();
+  const last = await d.snapshots.orderBy('takenAt').lastKey();
   const todayStr = new Date().toDateString();
-  if (last && new Date(last.takenAt).toDateString() === todayStr) return false;
-  const data = await readAll(d);
-  if (countRecords(data, true) === 0) return false; // nothing to keep yet
+  if (typeof last === 'string' && new Date(last).toDateString() === todayStr) return false;
+  const counts = await Promise.all(TABLES.map((t) => d[t].count()));
+  if (counts.every((n) => n === 0)) return false; // nothing to keep yet
   await takeSnapshot('daily', d);
   return true;
 }
