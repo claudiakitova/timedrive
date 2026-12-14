@@ -64,7 +64,6 @@ export const ru: Strings = {
   titlePlaceholder: 'Впишите название задачи',
   frog: 'Лягушка',
   steak: 'Бифштекс',
-  taskOfDay: 'Дело дня',
   rigid: 'Жёсткая задача',
   flexible: 'Гибкая задача',
   date: 'Дата',

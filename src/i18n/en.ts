@@ -54,7 +54,6 @@ export const en = {
   titlePlaceholder: 'Enter the task name',
   frog: 'Frog',
   steak: 'Steak',
-  taskOfDay: 'Task of the day',
   rigid: 'Rigid task',
   flexible: 'Flexible task',
   date: 'Date',
