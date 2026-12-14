@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeBackup, parseBackup } from '../domain/backup';
-import { emptyData, type Task } from '../domain/types';
+import { dailyFor, tasksForDays } from '../domain/plan';
+import { emptyData, type DailyItem, type Task } from '../domain/types';
 import { PlannerDB } from './db';
 import {
   create,
@@ -105,6 +106,35 @@ describe('store', () => {
     await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
     for (let i = 0; i < KEEP_SNAPSHOTS + 3; i++) await takeSnapshot('daily', d);
     expect(await d.snapshots.count()).toBe(KEEP_SNAPSHOTS);
+  });
+});
+
+describe('damaged records already in the database', () => {
+  it('keeps them out of what the screens get, and never deletes them', async () => {
+    const good = await create<Task>('tasks', { title: 'good', kind: 'flexible', date: '2026-12-13' }, d);
+    // Written straight to the database, the way an import before Dec 2026 could.
+    await d.tasks.put({ id: 'bad', createdAt: T, updatedAt: T, title: 'x', kind: 'flexible', date: 20261201 } as unknown as Task);
+    await d.dailyItems.put({ id: 'walk', createdAt: T, updatedAt: T, title: 'walk', weekdays: 5, active: true, order: 0 } as unknown as DailyItem);
+    await d.memoir.put({ id: 'm', createdAt: T, updatedAt: T, date: '', text: 'hi' });
+
+    const shown = await readAll(d);
+    expect(shown.tasks).toEqual([good]);
+    expect([shown.dailyItems, shown.memoir]).toEqual([[], []]);
+    // The Plan screen's own rules run on it without throwing.
+    expect(() => tasksForDays(shown.tasks, ['2026-12-13'])).not.toThrow();
+    expect(() => dailyFor(shown.dailyItems, shown.dailyChecks, '2026-12-13')).not.toThrow();
+
+    // Still there, for export and for a later fix.
+    const raw = await readRaw(d);
+    expect(raw.tasks).toHaveLength(2);
+    expect([raw.dailyItems.length, raw.memoir.length]).toEqual([1, 1]);
+
+    // Ticking, importing and taking copies leave them in place.
+    await setDone(good, true, d);
+    await importBackup(makeBackup(emptyData(), T), d);
+    expect((await readRaw(d)).tasks).toHaveLength(2);
+    const [snap] = await d.snapshots.toArray();
+    expect(snap.data.tasks).toHaveLength(2);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
-import { getMeta, importBackup, readAll, restoreSnapshot, setMeta } from '../data/store';
+import { getMeta, importBackup, readRaw, restoreSnapshot, setMeta } from '../data/store';
 import { BackupError, countRecords, describeSkipped, makeBackup, parseBackup } from '../domain/backup';
 import { today } from '../domain/dates';
 import { tipIndexFor } from '../domain/plan';
@@ -39,7 +39,8 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
     new Date(iso).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
   async function exportData() {
-    const all = await readAll();
+    // Everything the database holds, damaged records too: a file loses nothing.
+    const all = await readRaw();
     const now = new Date().toISOString();
     const blob = new Blob([JSON.stringify(makeBackup(all, now), null, 2)], { type: 'application/json' });
     const name = `timedrive-${today()}.json`;

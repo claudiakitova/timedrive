@@ -114,6 +114,14 @@ describe('damaged records', () => {
     expect(describeSkipped(back.skipped[0])).toBe('memoir record 2 (m9): date');
   });
 
+  it('knows timestamps every Date can read', () => {
+    const ok = [T, '2026-12-01T09:00', '2026-12-01T09:00:05+03:00', '2026-12-01T23:59:59.123456Z'];
+    const bad = ['2026-12-01', '2026-12-01T24:00:00Z', '2026-02-30T09:00:00Z', '2026-12-01T09:00garbage', 'Tue Dec 01 2026', '2026-12-01 09:00'];
+    for (const v of ok) expect([v, badField('memoir', { ...base, createdAt: v, id: 'm', date: '2026-12-01', text: '' })]).toEqual([v, undefined]);
+    for (const v of ok) expect(Number.isNaN(Date.parse(v))).toBe(false);
+    for (const v of bad) expect([v, badField('memoir', { ...base, createdAt: v, id: 'm', date: '2026-12-01', text: '' })]).toEqual([v, 'createdAt']);
+  });
+
   it('knows real days', () => {
     expect(['2024-02-29', '2000-02-29', '2026-12-31'].map(isDay)).toEqual([true, true, true]);
     expect(['1900-02-29', '2026-04-31', '2026-13-01', '2026-00-10', '2026-1-01', ' 2026-01-01'].map(isDay)).toEqual([false, false, false, false, false, false]);

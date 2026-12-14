@@ -95,23 +95,37 @@ const num: Check = (v) => typeof v === 'number' && Number.isFinite(v);
 const bool: Check = (v) => typeof v === 'boolean';
 const oneOf = (...ok: string[]): Check => (v) => typeof v === 'string' && ok.includes(v);
 
+// Read by hand from character codes: this runs on every record each time the
+// screens load, and regexes with slices took most of the time on five years
+// of data (about 30,000 records).
 const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-// YYYY-MM-DD, and a day that exists (no February 30).
-export const isDay: Check = (v) => {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const y = +v.slice(0, 4);
-  const m = +v.slice(5, 7);
-  const d = +v.slice(8, 10);
-  if (m < 1 || m > 12 || d < 1) return false;
+const digits = (s: string, from: number, count: number) => {
+  let n = 0;
+  for (let i = from; i < from + count; i++) {
+    const c = s.charCodeAt(i) - 48;
+    if (c < 0 || c > 9) return -1;
+    n = n * 10 + c;
+  }
+  return n;
+};
+// Whether s starts with a real YYYY-MM-DD day (no February 30).
+function dayAt0(s: string) {
+  if (s.charCodeAt(4) !== 45 || s.charCodeAt(7) !== 45) return false; // '-'
+  const y = digits(s, 0, 4);
+  const m = digits(s, 5, 2);
+  const d = digits(s, 8, 2);
+  if (y < 0 || m < 1 || m > 12 || d < 1) return false;
   if (m === 2 && d === 29) return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
   return d <= DAYS_IN[m - 1];
-};
+}
+export const isDay: Check = (v) => typeof v === 'string' && v.length === 10 && dayAt0(v);
 // HH:mm, 24-hour.
 const isTime: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-// A full ISO timestamp. Merging compares these as text, so they must start
-// with the date, not just be something Date.parse understands.
-const isStamp: Check = (v) =>
-  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && !Number.isNaN(Date.parse(v));
+// A full ISO timestamp, as toISOString writes it (seconds, fraction and zone
+// optional). Merging compares these as text, so they must start with the
+// date; and every one of them is something Date can read.
+const STAMP = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?$/;
+const isStamp: Check = (v) => typeof v === 'string' && STAMP.test(v) && dayAt0(v);
 const weekdays: Check = (v) => Array.isArray(v) && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 6);
 
 // field: [check, required]
@@ -145,7 +159,14 @@ const SHAPES: Record<TableName, Shape> = {
   memoir: { ...BASE, date: [isDay, true], text: [text, true] },
   rewards: { ...BASE, text: [text, true], afterTaskId: [ref, false], claimedAt: [isStamp, false] },
 };
-const FIELDS = Object.fromEntries(TABLES.map((t) => [t, Object.entries(SHAPES[t])])) as Record<TableName, [string, [Check, boolean]][]>;
+// The same, as flat lists: the check runs on every record at every load.
+interface Fields { names: string[]; checks: Check[]; required: boolean[] }
+const FIELDS = Object.fromEntries(
+  TABLES.map((t) => {
+    const e = Object.entries(SHAPES[t]);
+    return [t, { names: e.map(([n]) => n), checks: e.map(([, [c]]) => c), required: e.map(([, [, r]]) => r) }];
+  }),
+) as Record<TableName, Fields>;
 
 // The first field of a record that is wrong, or undefined when it is good.
 // A missing optional field is fine (null counts as missing); fields this
@@ -160,13 +181,14 @@ function inspect(table: TableName, row: unknown): string | typeof NULL_SEEN | un
   if (!row || typeof row !== 'object' || Array.isArray(row)) return 'record';
   const r = row as Record<string, unknown>;
   let nullSeen = false;
-  for (const [field, [check, required]] of FIELDS[table]) {
-    const v = r[field];
+  const { names, checks, required } = FIELDS[table];
+  for (let i = 0; i < names.length; i++) {
+    const v = r[names[i]];
     if (v === undefined || v === null) {
-      if (required) return field;
+      if (required[i]) return names[i];
       if (v === null) nullSeen = true;
-    } else if (!check(v)) {
-      return field;
+    } else if (!checks[i](v)) {
+      return names[i];
     }
   }
   return nullSeen ? NULL_SEEN : undefined;
