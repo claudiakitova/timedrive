@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { create, remove, setHighlight, update } from '../data/store';
 import { shiftDays, today } from '../domain/dates';
+import { taskIndex } from '../domain/lists';
 import { alive, frogAgeDays, frogs, inbox } from '../domain/plan';
 import type { AllData, DailyItem, Reward, Task } from '../domain/types';
 import { useI18n } from '../i18n';
@@ -19,10 +20,15 @@ export function Lists({ data }: { data: AllData }) {
   const day = today();
   const frogPlan = data.dayPlans.find((p) => p.date === day && alive(p))?.frogId;
 
-  const frogList = frogs(data.tasks);
-  const inboxList = inbox(data.tasks);
-  const dailyItems = data.dailyItems.filter(alive).sort((a, b) => a.order - b.order);
-  const rewards = data.rewards.filter(alive).sort((a, b) => Number(Boolean(a.claimedAt)) - Number(Boolean(b.claimedAt)) || a.createdAt.localeCompare(b.createdAt));
+  // Each list walks the tasks once, and only when the data changes.
+  const byId = useMemo(() => taskIndex(data.tasks), [data.tasks]);
+  const frogList = useMemo(() => frogs(data.tasks), [data.tasks]);
+  const inboxList = useMemo(() => inbox(data.tasks), [data.tasks]);
+  const dailyItems = useMemo(() => data.dailyItems.filter(alive).sort((a, b) => a.order - b.order), [data.dailyItems]);
+  const rewards = useMemo(
+    () => data.rewards.filter(alive).sort((a, b) => Number(Boolean(a.claimedAt)) - Number(Boolean(b.claimedAt)) || a.createdAt.localeCompare(b.createdAt)),
+    [data.rewards],
+  );
 
   // 2026-11-29 was a Sunday (weekday 0); shifting it by wd gives that weekday.
   const weekdayName = (wd: number) => fmt(shiftDays('2026-11-29', wd), 'EEEEEE');
@@ -103,7 +109,7 @@ export function Lists({ data }: { data: AllData }) {
 
         <Card title={t.rewards} hint={t.rewardsHint}>
           {rewards.map((r) => {
-            const task = r.afterTaskId ? data.tasks.find((x) => x.id === r.afterTaskId) : undefined;
+            const task = r.afterTaskId ? byId.get(r.afterTaskId) : undefined;
             return (
               <div key={r.id} className={`row${r.claimedAt ? ' done' : ''}`}>
                 <Check checked={Boolean(r.claimedAt)} onChange={(v) => void update<Reward>('rewards', r.id, { claimedAt: v ? new Date().toISOString() : undefined })} label={r.text} />
