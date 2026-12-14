@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { today } from '../domain/dates';
+import type { ISODate } from '../domain/types';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { readAll, setDone } from '../data/store';
 import { alive } from '../domain/plan';
@@ -45,4 +47,23 @@ export function useTick() {
     const reward = (await db.rewards.where('afterTaskId').equals(task.id).toArray()).find((r) => alive(r) && !r.claimedAt);
     if (reward) toast(t.rewardEarned(reward.text));
   };
+}
+
+// Today's date that moves on by itself: iOS resumes the app instead of
+// restarting it, so a screen left open overnight must notice the new day.
+// eslint-disable-next-line react-refresh/only-export-components
+export function useToday(): ISODate {
+  const [day, setDay] = useState(today);
+  useEffect(() => {
+    const check = () => setDay(today());
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    const timer = window.setInterval(check, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+      window.clearInterval(timer);
+    };
+  }, []);
+  return day;
 }

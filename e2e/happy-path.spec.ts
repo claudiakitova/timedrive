@@ -28,7 +28,7 @@ test('plan a day, tick it off, and keep it after a reload', async ({ page }) => 
   // A flexible task marked as the task of the day
   await page.getByRole('button', { name: 'New task' }).click();
   await page.getByLabel('Enter the task name').fill('Finish the report');
-  await page.getByRole('switch', { name: 'Task of the day' }).click();
+  await page.getByRole('switch', { name: 'Main task of the day' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Main task of the day Finish the report' })).toBeVisible();
 
@@ -53,7 +53,7 @@ test('plan a day, tick it off, and keep it after a reload', async ({ page }) => 
   await page.getByPlaceholder('A small concrete step').press('Enter');
   await page.getByPlaceholder('A small concrete step').fill('Run 3 km');
   await page.getByPlaceholder('A small concrete step').press('Enter');
-  await page.getByRole('button', { name: 'Do today' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Do today' }).first().click();
   await page.getByRole('checkbox', { name: 'Buy running shoes' }).click();
   await expect(page.getByText('1 of 2').first()).toBeVisible();
   await page.keyboard.press('Escape');

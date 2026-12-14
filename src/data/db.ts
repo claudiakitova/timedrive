@@ -16,10 +16,13 @@ import type {
 export interface Snapshot {
   id?: number;
   takenAt: string;
-  reason: 'daily' | 'before-import' | 'before-restore' | 'before-upgrade' | 'before-sync';
+  reason: 'daily' | 'before-import' | 'before-restore' | 'before-upgrade' | 'before-sync' | 'before-fresh-start';
   records: number;
   data: AllData;
 }
+
+// What the list of copies shows, without the data.
+export type SnapshotInfo = Required<Pick<Snapshot, 'id' | 'takenAt' | 'reason' | 'records'>>;
 
 export interface Meta {
   key: string;
@@ -41,7 +44,7 @@ export class PlannerDB extends Dexie {
     super(name);
     // Never edit a version that has shipped. To change the stores, add
     // this.version(2).stores({...}).upgrade(...) below it, and a test in
-    // db.test.ts that opens a version-1 database and checks nothing is lost.
+    // store.test.ts that opens the older database and checks nothing is lost.
     this.version(1).stores({
       tasks: 'id, date, elephantId, tag, updatedAt',
       elephants: 'id, status, updatedAt',
@@ -52,6 +55,13 @@ export class PlannerDB extends Dexie {
       rewards: 'id, afterTaskId, updatedAt',
       snapshots: '++id, takenAt',
       meta: 'key',
+    });
+    // 2 (Dec 2026): an index holding each copy's date, reason and size, so
+    // the list of copies is read from the index alone. Before, More read
+    // every copy whole: 78 MB for 14 copies of five years. IndexedDB fills
+    // the new index from the copies already stored; nothing else changes.
+    this.version(2).stores({
+      snapshots: '++id, takenAt, [takenAt+reason+records]',
     });
   }
 }

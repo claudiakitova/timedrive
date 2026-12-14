@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { create, remove, setHighlight, update } from '../data/store';
 import { addMinutes } from '../domain/dates';
+import { byId, slotsToFill } from '../domain/day';
 import { alive, steaksOf } from '../domain/plan';
 import type { AllData, ISODate, Reward, Task, TaskKind, TaskTag } from '../domain/types';
 import { useI18n } from '../i18n';
@@ -75,6 +76,15 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
     if (day && isMain) await setHighlight(day, 'mainTaskId', id);
     else if (wasMain && plan) await setHighlight(plan.date, 'mainTaskId', undefined);
 
+    // A frog or steak for a day whose frog or steak isn't chosen yet becomes
+    // that day's choice. A choice already made is never replaced.
+    if (day && id && tag) {
+      const dayPlan = data.dayPlans.find((p) => p.date === day);
+      for (const slot of slotsToFill({ id, tag, date: day, doneAt: existing?.doneAt }, dayPlan, byId(data.tasks), isMain)) {
+        await setHighlight(day, slot, id);
+      }
+    }
+
     const r = reward.trim();
     if (existingReward && r !== existingReward.text) {
       if (r) await update<Reward>('rewards', existingReward.id, { text: r });
@@ -129,8 +139,8 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
           </div>
         </div>
         <label className="group-row between">
-          <span>{t.taskOfDay}</span>
-          <Toggle checked={isMain} onChange={setIsMain} label={t.taskOfDay} />
+          <span>{t.mainOfDay}</span>
+          <Toggle checked={isMain} onChange={setIsMain} label={t.mainOfDay} />
         </label>
         <div className="group-row">
           <Segmented

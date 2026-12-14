@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { IconCheck } from './icons';
 
@@ -128,7 +129,7 @@ export function Sheet({
         <div className="sheet-body">
           {!bare && (
             <header className="sheet-bar">
-              <div className="sheet-side">{left ?? <button type="button" className="bar-btn" onClick={onClose}>✕</button>}</div>
+              <div className="sheet-side">{left ?? <CloseButton onClose={onClose} />}</div>
               <h2>{title}</h2>
               <div className="sheet-side right">{right}</div>
             </header>
@@ -137,6 +138,15 @@ export function Sheet({
         </div>
       )}
     </dialog>
+  );
+}
+
+function CloseButton({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button type="button" className="bar-btn" onClick={onClose} aria-label={t.close}>
+      <span aria-hidden="true">✕</span>
+    </button>
   );
 }
 
@@ -159,7 +169,7 @@ export function QuickAdd({ placeholder, onAdd, label }: { placeholder: string; o
         }
       }}
     >
-      <input ref={ref} placeholder={placeholder} aria-label={label} enterKeyHint="done" />
+      <input ref={ref} placeholder={placeholder} aria-label={placeholder} enterKeyHint="done" />
       <button type="submit" className="link-btn">{label}</button>
     </form>
   );

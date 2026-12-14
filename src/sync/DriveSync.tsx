@@ -13,6 +13,7 @@ interface DriveSync {
   email?: string;
   lastSyncAt?: string;
   error?: string;
+  skipped: number; // damaged records in the Drive file at the last sync
   signIn: () => void;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -36,6 +37,7 @@ export function DriveSyncProvider({ children }: { children: ReactNode }) {
   }, []);
   const [state, setState] = useState<SyncState>('off');
   const [error, setError] = useState<string>();
+  const [skipped, setSkipped] = useState(0);
   const running = useRef(false);
 
   const syncNow = useCallback(async () => {
@@ -48,7 +50,8 @@ export function DriveSyncProvider({ children }: { children: ReactNode }) {
     running.current = true;
     setState('syncing');
     try {
-      await syncWithDrive(token);
+      const r = await syncWithDrive(token);
+      setSkipped(r.skipped);
       setState('synced');
       setError(undefined);
     } catch (e) {
@@ -115,6 +118,7 @@ export function DriveSyncProvider({ children }: { children: ReactNode }) {
     email,
     lastSyncAt,
     error,
+    skipped,
     signIn: () => startSignIn({ email }),
     signOut: async () => {
       await revoke();
