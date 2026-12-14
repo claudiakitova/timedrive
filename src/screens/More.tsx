@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getMeta, importBackup, listSnapshots, readRaw, restoreSnapshot, setMeta } from '../data/store';
-import { BackupError, makeBackup, parseBackup } from '../domain/backup';
+import { getMeta, listSnapshots, restoreSnapshot } from '../data/store';
+import { exportToFile, importFromFile } from '../data/transfer';
+import { BackupError } from '../domain/backup';
 import { today } from '../domain/dates';
 import { tipIndexFor } from '../domain/plan';
 import { TABLES, type AllData, type Base } from '../domain/types';
@@ -60,39 +61,11 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
     return d.toLocaleDateString(locale, { dateStyle: 'medium' });
   };
 
-  async function exportData() {
-    // Everything the database holds, damaged records too: a file loses nothing.
-    const all = await readRaw();
-    const now = new Date().toISOString();
-    const blob = new Blob([JSON.stringify(makeBackup(all, now), null, 2)], { type: 'application/json' });
-    const name = `timedrive-${today()}.json`;
-    const file = new File([blob], name, { type: 'application/json' });
-    // On iPhone the share sheet is the way to save into Files or iCloud Drive.
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: name });
-        await setMeta('lastExportAt', now);
-        return;
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return;
-      }
-    }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
-    await setMeta('lastExportAt', now);
-  }
-
   async function importFile(file: File) {
     try {
-      const parsed = parseBackup(await file.text());
-      const r = await importBackup(parsed);
-      const n = parsed.skipped.length;
-      const first = parsed.skipped[0];
-      toast(n ? t.importSkipped(r.added, r.updated, n, t.recordIn(t.recordKinds[first.table], first.index + 1)) : t.importDone(r.added, r.updated));
+      const r = await importFromFile(file);
+      const first = r.skipped[0];
+      toast(first ? t.importSkipped(r.added, r.updated, r.skipped.length, t.recordIn(t.recordKinds[first.table], first.index + 1)) : t.importDone(r.added, r.updated));
     } catch (e) {
       toast(t.importFailed(e instanceof BackupError ? e.message : String(e)));
     }
@@ -118,7 +91,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
       <TopBar center={<h1 className="topbar-title">{t.tabs.more}</h1>} />
       <main className="screen">
         <Card title={t.backup} hint={<span className={safe.warn ? 'warn' : undefined} data-testid="safe-glance">{glance}</span>}>
-          <button type="button" className="row link-row" onClick={() => void exportData()}>
+          <button type="button" className="row link-row" onClick={() => void exportToFile()}>
             <span className="row-text">
               <span className="row-title">{t.exportData}</span>
               <span className="row-sub">{lastExport ? t.lastExport(when(lastExport)) : t.exportHint}</span>
