@@ -533,3 +533,18 @@ h1, h2 { margin: 0; }
 .goal-confirm { margin-bottom: 12px; padding: 14px 14px 2px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
 .goal-confirm p { margin: 0 0 12px; line-height: 1.4; }
 @media (prefers-color-scheme: dark) { .goal-next-text.on-today { color: #7aa7ff; } }
+
+/* Plan, round 1 */
+.dot.dot-square { border-radius: 2px; }
+.plan-empty-steak { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; color: var(--muted); }
+.plan-empty-steak p { margin: 0; line-height: 1.4; }
+a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; text-decoration: none; }
+.plan-done-line { margin: 0; padding: 0 14px 8px; color: var(--muted); font-size: 0.9rem; }
+.plan-saved { margin: 0; padding: 0 14px 10px 32px; line-height: 1.45; }
+.plan-saved li { overflow-wrap: break-word; }
+.plan-evening-more { display: flex; justify-content: flex-end; padding: 0 10px 4px; border-top: 1px solid var(--line); }
+.plan-evening-more .link-btn { min-height: 44px; }
+.plan-fresh-hint { margin: 0 4px 4px; line-height: 1.4; }
+.plan-fresh-count { margin: 0 4px 10px; color: var(--muted); font-size: 0.9rem; }
+.row.pick.plan-fresh-full { opacity: 0.55; }
+.bar-btn:disabled { opacity: 0.5; }

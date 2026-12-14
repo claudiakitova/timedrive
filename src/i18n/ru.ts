@@ -45,6 +45,9 @@ export const ru: Strings = {
   steakOfDay: 'Бифштекс дня',
   nothingToChoose: 'Пока не из чего выбрать. Сначала добавьте задачу.',
   unpin: 'Открепить',
+  editTask: 'Изменить задачу',
+  steaksFromGoals: 'Бифштексы это шаги ваших целей. Добавьте шаг в «Целях».',
+  openGoals: 'Открыть цели',
 
   rigidTasks: 'Жёсткие задачи',
   flexibleTasks: 'Гибкие задачи',
@@ -55,16 +58,29 @@ export const ru: Strings = {
 
   leftBehind: (n) => `${n} ${plural(n, 'невыполненная задача', 'невыполненные задачи', 'невыполненных задач')} с прошлых дней`,
   moveHere: 'Перенести на сегодня',
+  chooseWhatToTake: 'Выбрать, что взять',
+  freshTitle: 'С прошлых дней',
+  freshHint: 'Выберите до трёх задач на сегодня. Остальные подождут во входящих без даты.',
+  freshPicked: (n) => `Выбрано ${n} из 3`,
+  takeToday: 'Взять на сегодня',
+  restToInbox: 'Отправить остальные во входящие',
+  showAll: (n) => `Показать все (${n})`,
 
   eveningPrompt: 'Что сегодня получилось?',
   eveningPlaceholder: 'Запишите одно хорошее…',
+  savedToMemoir: 'Сохранено в мемуарах',
+  addAnother: 'Добавить ещё',
+  doneToday: (n, parts) =>
+    `Сделано сегодня: ${n} ${plural(n, 'задача', 'задачи', 'задач')}` +
+    (parts.length ? `, среди них ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} и ${parts[parts.length - 1]}`}` : '') +
+    '.',
+  doneParts: { main: 'главное дело', frog: 'лягушка', steak: 'бифштекс' },
 
   task: 'Задача',
   newTask: 'Новая задача',
   titlePlaceholder: 'Впишите название задачи',
   frog: 'Лягушка',
   steak: 'Бифштекс',
-  taskOfDay: 'Дело дня',
   rigid: 'Жёсткая задача',
   flexible: 'Гибкая задача',
   date: 'Дата',

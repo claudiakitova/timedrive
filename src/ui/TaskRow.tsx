@@ -20,8 +20,9 @@ export function TaskRow({ task, showDate, onOpen, extra }: { task: Task; showDat
       <button type="button" className="row-main" onClick={() => onOpen(task)}>
         <span className="row-text">
           <span className="row-title">
-            {task.tag === 'frog' && <span className="dot dot-frog" aria-label={t.frog} />}
-            {task.tag === 'steak' && <span className="dot dot-steak" aria-label={t.steak} />}
+            {/* Told apart by shape as well as color: the frog is round, the steak square. */}
+            {task.tag === 'frog' && <span className="dot dot-frog" role="img" aria-label={t.frog} />}
+            {task.tag === 'steak' && <span className="dot dot-steak dot-square" role="img" aria-label={t.steak} />}
             {task.title}
           </span>
           {sub && <span className="row-sub">{sub}</span>}

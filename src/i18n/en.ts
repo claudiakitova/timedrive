@@ -35,6 +35,9 @@ export const en = {
   steakOfDay: 'Steak of the day',
   nothingToChoose: 'Nothing to choose yet. Add a task first.',
   unpin: 'Unpin',
+  editTask: 'Edit the task',
+  steaksFromGoals: 'Steaks are the steps of your goals. Add one in Goals.',
+  openGoals: 'Open Goals',
 
   rigidTasks: 'Rigid tasks',
   flexibleTasks: 'Flexible tasks',
@@ -45,16 +48,29 @@ export const en = {
 
   leftBehind: (n: number) => (n === 1 ? '1 unfinished task from earlier days' : `${n} unfinished tasks from earlier days`),
   moveHere: 'Move to today',
+  chooseWhatToTake: 'Choose what to take',
+  freshTitle: 'From earlier days',
+  freshHint: 'Pick up to three to do today. The rest can wait in the inbox without a date.',
+  freshPicked: (n: number) => `${n} of 3 picked`,
+  takeToday: 'Take for today',
+  restToInbox: 'Send the rest to the inbox',
+  showAll: (n: number) => `Show all ${n}`,
 
   eveningPrompt: 'What went well today?',
   eveningPlaceholder: 'Write one good thing…',
+  savedToMemoir: 'Saved to Memoir',
+  addAnother: 'Add another',
+  doneToday: (n: number, parts: string[]) =>
+    `Done today: ${n === 1 ? '1 task' : `${n} tasks`}` +
+    (parts.length ? `, including ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`}` : '') +
+    '.',
+  doneParts: { main: 'the main task', frog: 'the frog', steak: 'the steak' },
 
   task: 'Task',
   newTask: 'New task',
   titlePlaceholder: 'Enter the task name',
   frog: 'Frog',
   steak: 'Steak',
-  taskOfDay: 'Task of the day',
   rigid: 'Rigid task',
   flexible: 'Flexible task',
   date: 'Date',
