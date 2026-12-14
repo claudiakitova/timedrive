@@ -1,6 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { makeBackup } from '../domain/backup';
-import { readAll } from '../data/store';
+import { exportToFile } from '../data/transfer';
 import { useI18n } from '../i18n';
 import { Card } from './parts';
 
@@ -23,25 +22,13 @@ export class ScreenGuard extends Component<{ children: ReactNode }, { failed: bo
   }
 }
 
-async function saveCopy() {
-  const data = await readAll();
-  const file = makeBackup(data, new Date().toISOString());
-  const blob = new Blob([JSON.stringify(file)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `timedrive-${file.exportedAt.slice(0, 10)}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 function ScreenFailed() {
   const { t } = useI18n();
   return (
     <main className="screen">
       <Card>
         <p className="prose">{t.screenFailed}</p>
-        <button type="button" className="row link-row" onClick={() => void saveCopy()}>
+        <button type="button" className="row link-row" onClick={() => void exportToFile()}>
           <span className="row-title">{t.exportData}</span>
         </button>
       </Card>
