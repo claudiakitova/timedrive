@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { create, remove, setHighlight, update } from '../data/store';
-import { shiftDays, today } from '../domain/dates';
+import { shiftDays } from '../domain/dates';
 import { LIST_PAGE, joysView, page, taskIndex, type JoyRow } from '../domain/lists';
 import { alive, frogAgeDays, frogs, inbox } from '../domain/plan';
 import type { AllData, DailyItem, Reward, Task } from '../domain/types';
@@ -8,6 +8,7 @@ import { useI18n } from '../i18n';
 import { IconChevron, IconTrash } from '../ui/icons';
 import { Card, Check, Empty, QuickAdd } from '../ui/parts';
 import { TaskRow } from '../ui/TaskRow';
+import { useToday } from '../ui/data';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
@@ -17,7 +18,7 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0];
 export function Lists({ data }: { data: AllData }) {
   const { t, fmt } = useI18n();
   const [draft, setDraft] = useState<TaskDraft | null>(null);
-  const day = today();
+  const day = useToday();
   const frogPlan = data.dayPlans.find((p) => p.date === day && alive(p))?.frogId;
 
   // Each list walks the tasks once, and only when the data changes.

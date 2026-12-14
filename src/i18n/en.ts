@@ -53,7 +53,7 @@ export const en = {
   freshHint: 'Pick up to three to do today. The rest can wait in the inbox without a date.',
   freshPicked: (n: number) => `${n} of 3 picked`,
   takeToday: 'Take for today',
-  restToInbox: 'Send the rest to the inbox',
+  restToInbox: (n: number) => (n === 1 ? 'Send the other 1 task to the inbox' : `Send the other ${n} tasks to the inbox`),
 
   eveningPrompt: 'What went well today?',
   eveningPlaceholder: 'Write one good thing…',
@@ -192,7 +192,7 @@ export const en = {
   restoreQ: 'Replace everything with this copy? A copy of the current data is kept first.',
   restored: 'Restored.',
   noSnapshots: 'The first copy is made tomorrow, once there is something to keep.',
-  reason: { daily: 'daily', 'before-import': 'before import', 'before-restore': 'before restore', 'before-upgrade': 'before update', 'before-sync': 'before sync' } as Record<string, string>,
+  reason: { daily: 'daily', 'before-import': 'before import', 'before-restore': 'before restore', 'before-upgrade': 'before update', 'before-sync': 'before sync', 'before-fresh-start': 'before a fresh start' } as Record<string, string>,
   records: (n: number) => (n === 1 ? '1 record' : `${n} records`),
   drive: 'Google Drive',
   driveHint: 'Optional. Keeps a copy of your data in your own Google Drive and brings it to your other devices. The app can only see the one file it makes.',

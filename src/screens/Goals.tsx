@@ -5,7 +5,7 @@ import { dayPlanFor, goalsByStatus, readyToFinish, steakSlotIsEmpty, steaksByEle
 import { isDone } from '../domain/plan';
 import type { AllData, Elephant, ElephantStatus, Task } from '../domain/types';
 import { useI18n } from '../i18n';
-import { useTick } from '../ui/data';
+import { useTick, useToday } from '../ui/data';
 import { IconDown, IconPlus, IconTrash, IconUp } from '../ui/icons';
 import { Check, Empty, QuickAdd, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
@@ -17,7 +17,7 @@ export function Goals({ data }: { data: AllData }) {
   const [adding, setAdding] = useState(false);
   const [showDropped, setShowDropped] = useState(false);
 
-  const day = today();
+  const day = useToday();
   const lists = useMemo(() => goalsByStatus(data.elephants), [data.elephants]);
   const steaksOfGoal = useMemo(() => steaksByElephant(data.tasks), [data.tasks]);
   const dayPlan = dayPlanFor(data.dayPlans, day);
@@ -40,6 +40,7 @@ export function Goals({ data }: { data: AllData }) {
       <TopBar
         center={
           <Segmented
+            label={t.tabs.goals}
             value={tab}
             onChange={setTab}
             options={[
@@ -239,7 +240,7 @@ function useCommit(initial: string, save: (value: string) => void) {
 function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephant; steaks: Task[]; data: AllData; onClose: () => void }) {
   const { t, fmt } = useI18n();
   const tick = useTick();
-  const day = today();
+  const day = useToday();
   const p = summarize(steaks, day);
   const titleField = useCommit(elephant.title, (v) => v.trim() && void update<Elephant>('elephants', elephant.id, { title: v.trim() }));
   const whyField = useCommit(elephant.why ?? '', (v) => void update<Elephant>('elephants', elephant.id, { why: v.trim() || undefined }));

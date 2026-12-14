@@ -559,3 +559,10 @@ a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px
 .lists-today > span { padding: 4px 10px; border: 1px solid var(--accent); border-radius: 999px; white-space: nowrap; }
 .lists-today:active > span { background: var(--accent); color: #fff; }
 .lists-today.is-chosen { min-height: 0; max-width: 84px; padding: 0 6px; color: var(--green); text-align: center; line-height: 1.2; }
+
+/* ---- More touch targets (round 1, Vera's check) ---- */
+.pill.small, .quick-add .link-btn { position: relative; }
+.pill.small::before { content: ''; position: absolute; inset: -8px -2px; }
+.quick-add input { min-height: 44px; }
+.quick-add .link-btn { min-height: 44px; padding: 0 4px; }
+.seg button { min-width: 44px; }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db } from '../data/db';
-import { create, moveTasks, setHighlight, toggleDaily, update } from '../data/store';
+import { create, moveTasks, setHighlight, takeSnapshot, toggleDaily, update } from '../data/store';
 import { shiftDays, today as todayOf, weekOf } from '../domain/dates';
 import {
   alive,
@@ -319,6 +319,8 @@ function FreshStart({ open, behind, today, onClose }: { open: boolean; behind: T
     const stamp = new Date().toISOString();
     const taken = list.filter((x) => picked.has(x.id));
     const rest = sendRest ? list.filter((x) => !picked.has(x.id)) : [];
+    // Their days are cleared, so keep a copy first: it can be restored in More.
+    if (rest.length > 0) await takeSnapshot('before-fresh-start');
     await db.tasks.bulkPut([...moveToDay(taken, today, stamp), ...toInbox(rest, stamp)]);
     close();
   }
@@ -365,7 +367,7 @@ function FreshStart({ open, behind, today, onClose }: { open: boolean; behind: T
         )}
       </div>
       <button type="button" className="wide-btn" onClick={() => void apply(true)}>
-        {t.restToInbox}
+        {t.restToInbox(list.length - picked.size)}
       </button>
     </Sheet>
   );

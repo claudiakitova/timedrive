@@ -3,7 +3,7 @@
 // and the fresh start for tasks left behind. Pure functions, tested in
 // day.test.ts.
 
-import { timestampToDate } from './dates';
+import { shiftDays } from './dates';
 import { alive, isDone } from './plan';
 import type { DayPlan, Elephant, ISODate, Task, Timestamp } from './types';
 
@@ -57,8 +57,12 @@ export function chosenIds(hl: { main?: Task; frog?: Task; steak?: Task }): Set<s
 // What got done on a day, for the evening card: tasks ticked that day,
 // whatever day they were planned for.
 export function doneOn(tasks: Task[], day: ISODate, hl: { main?: Task; frog?: Task; steak?: Task }) {
+  // The day's start and end as timestamps, so each task is a text comparison
+  // instead of a date conversion (thousands of done tasks after a few years).
+  const from = new Date(`${day}T00:00:00`).toISOString();
+  const to = new Date(`${shiftDays(day, 1)}T00:00:00`).toISOString();
   let count = 0;
-  for (const t of tasks) if (alive(t) && t.doneAt && timestampToDate(t.doneAt) === day) count++;
+  for (const t of tasks) if (t.doneAt && t.doneAt >= from && t.doneAt < to && alive(t)) count++;
   return {
     count,
     main: Boolean(hl.main && isDone(hl.main)),
