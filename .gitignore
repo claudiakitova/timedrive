@@ -33,3 +33,6 @@ android/local.properties
 *.p12
 *.jks
 *.keystore
+
+# Local settings (the Google client id for local runs; CI uses a repo variable)
+.env

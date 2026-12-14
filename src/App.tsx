@@ -11,6 +11,7 @@ import { Plan } from './screens/Plan';
 import { loadPin, RELOCK_AFTER_MS } from './domain/pin';
 import { useData } from './ui/data';
 import { PinLock } from './ui/Pin';
+import { ScreenGuard } from './ui/ErrorScreen';
 import { IconGoals, IconLists, IconMemoir, IconMore, IconPlan } from './ui/icons';
 
 const TABS = ['goals', 'plan', 'lists', 'memoir', 'more'] as const;
@@ -36,7 +37,11 @@ export default function App() {
     let hiddenAt = 0;
     const onVis = () => {
       if (document.visibilityState === 'hidden') hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt > RELOCK_AFTER_MS && loadPin()) setLocked(true);
+      else {
+        if (hiddenAt && Date.now() - hiddenAt > RELOCK_AFTER_MS && loadPin()) setLocked(true);
+        // iOS resumes the app instead of restarting it: take the day's copy on return too.
+        void dailySnapshot();
+      }
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
@@ -76,11 +81,13 @@ export default function App() {
 
   return (
     <div className="app">
-      {tab === 'goals' && <Goals data={data} />}
-      {tab === 'plan' && <Plan data={data} />}
-      {tab === 'lists' && <Lists data={data} />}
-      {tab === 'memoir' && <Memoir data={data} />}
-      {tab === 'more' && <More data={data} onShowIntro={() => setShowIntro(true)} />}
+      <ScreenGuard key={tab}>
+        {tab === 'goals' && <Goals data={data} />}
+        {tab === 'plan' && <Plan data={data} />}
+        {tab === 'lists' && <Lists data={data} />}
+        {tab === 'memoir' && <Memoir data={data} />}
+        {tab === 'more' && <More data={data} onShowIntro={() => setShowIntro(true)} />}
+      </ScreenGuard>
       <nav className="tabbar" aria-label="Sections">
         {TABS.map((id) => {
           const Icon = icons[id];
