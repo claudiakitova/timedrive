@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { makeBackup } from '../domain/backup';
+import { makeBackup, parseBackup } from '../domain/backup';
 import { emptyData, type Task } from '../domain/types';
 import { PlannerDB } from './db';
 import {
@@ -9,12 +9,15 @@ import {
   importBackup,
   KEEP_SNAPSHOTS,
   readAll,
+  readRaw,
   remove,
   restoreSnapshot,
   setDone,
   takeSnapshot,
   toggleDaily,
 } from './store';
+
+const T = '2026-12-01T09:00:00.000Z';
 
 let d: PlannerDB;
 beforeEach(async () => {
@@ -51,7 +54,7 @@ describe('store', () => {
   it('takes a snapshot before importing, and the import merges', async () => {
     await create<Task>('tasks', { title: 'here', kind: 'flexible' }, d);
     const incoming = emptyData();
-    incoming.tasks.push({ id: 'there', title: 'there', kind: 'flexible', createdAt: 'a', updatedAt: 'a' });
+    incoming.tasks.push({ id: 'there', title: 'there', kind: 'flexible', createdAt: T, updatedAt: T });
     const result = await importBackup(makeBackup(incoming, 'now'), d);
     expect(result.added).toBe(1);
     expect((await readAll(d)).tasks.map((t) => t.title).sort()).toEqual(['here', 'there']);
@@ -59,6 +62,24 @@ describe('store', () => {
     expect(snaps).toHaveLength(1);
     expect(snaps[0].reason).toBe('before-import');
     expect(snaps[0].data.tasks.map((t) => t.title)).toEqual(['here']);
+  });
+
+  it('imports the good records of a file with damaged ones, and writes nothing damaged', async () => {
+    const here = await create<Task>('tasks', { title: 'here', kind: 'flexible' }, d);
+    const parsed = parseBackup(JSON.stringify({ app: 'timedrive', schemaVersion: 1, data: {
+      tasks: [
+        { id: 'ok', createdAt: T, updatedAt: T, title: 'ok', kind: 'flexible' },
+        { id: 'bad', createdAt: T, updatedAt: T, title: 'x', kind: 'flexible', date: 20261201 },
+        { ...here, updatedAt: '2099-01-01T00:00:00.000Z', title: 'damaged newer copy', kind: 'banana' },
+      ],
+      dailyItems: [{ id: 'd', createdAt: T, updatedAt: T, title: 'walk', weekdays: 5, active: true, order: 0 }],
+    } }));
+    expect(parsed.skipped).toHaveLength(3);
+    const r = await importBackup(parsed, d);
+    expect([r.added, r.updated]).toEqual([1, 0]);
+    const raw = await readRaw(d);
+    expect(raw.tasks.map((t) => t.title).sort()).toEqual(['here', 'ok']);
+    expect(raw.dailyItems).toEqual([]);
   });
 
   it('restores a snapshot and keeps a copy of what it replaced', async () => {

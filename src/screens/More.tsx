@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import { getMeta, importBackup, readAll, restoreSnapshot, setMeta } from '../data/store';
-import { BackupError, countRecords, makeBackup, parseBackup } from '../domain/backup';
+import { BackupError, countRecords, describeSkipped, makeBackup, parseBackup } from '../domain/backup';
 import { today } from '../domain/dates';
 import { tipIndexFor } from '../domain/plan';
 import type { AllData } from '../domain/types';
@@ -67,7 +67,8 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
     try {
       const parsed = parseBackup(await file.text());
       const r = await importBackup(parsed);
-      toast(t.importDone(r.added, r.updated));
+      const n = parsed.skipped.length;
+      toast(n ? t.importSkipped(r.added, r.updated, n, describeSkipped(parsed.skipped[0])) : t.importDone(r.added, r.updated));
     } catch (e) {
       toast(t.importFailed(e instanceof BackupError ? e.message : String(e)));
     }
@@ -147,6 +148,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
                                 ? t.driveSynced(when(drive.lastSyncAt))
                                 : t.driveNever}
                       </span>
+                      {drive.skipped > 0 && <span className="row-sub warn">{t.driveSkipped(drive.skipped)}</span>}
                     </span>
                   </span>
                   {drive.state === 'reconnect' ? (

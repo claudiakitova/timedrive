@@ -132,6 +132,8 @@ export const en = {
   importHint: 'Merges the file into what is here. Nothing is lost: the newer copy of each record wins.',
   importDone: (added: number, updated: number) => `Imported. ${added} added, ${updated} updated.`,
   importFailed: (msg: string) => `Could not import: ${msg}`,
+  importSkipped: (added: number, updated: number, skipped: number, first: string) =>
+    `Imported. ${added} added, ${updated} updated. ${skipped === 1 ? '1 damaged record was' : `${skipped} damaged records were`} left out (first: ${first}). Your file is unchanged.`,
   lastExport: (d: string) => `Last exported ${d}`,
   neverExported: 'Not exported yet',
   exportReminder: 'Your last export is more than a week old.',
@@ -157,6 +159,7 @@ export const en = {
   driveReconnect: 'Google needs you to sign in again to keep syncing.',
   driveReconnectBtn: 'Sign in again',
   driveError: (msg: string) => `Sync failed: ${msg}`,
+  driveSkipped: (n: number) => `${n === 1 ? '1 damaged record' : `${n} damaged records`} in the Drive file left out. They stay in the file.`,
   driveFile: 'The file is called "timedrive data.json". Drive keeps its earlier versions.',
   storage: 'Storage',
   persistedDrive: 'A copy is also kept in your Google Drive.',

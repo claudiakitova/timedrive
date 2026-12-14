@@ -60,6 +60,19 @@ Days are local dates written `YYYY-MM-DD`. Times are `HH:mm`, 24-hour.
 
 **rewards**: `text`, `afterTaskId` (optional, the task that earns it), `claimedAt` (optional timestamp).
 
+## Damaged records
+
+Every record is checked when a file is read, by import and by Google Drive sync alike (`badField` in `src/domain/backup.ts`):
+
+- `id` and the ids that point at other records are non-empty strings; `title`, `notes`, `why` and `text` are strings (empty is fine).
+- Days are real `YYYY-MM-DD` dates (no February 30). Times are `HH:mm` from `00:00` to `23:59`. Timestamps start with `YYYY-MM-DDTHH:mm` and parse as dates.
+- `kind`, `tag` and `status` hold one of the values listed above. `weekdays` is a list of whole numbers from 0 to 6. `durationMin` and `order` are finite numbers; `active` is `true` or `false`.
+- A field marked optional may be missing; `null` counts as missing. Fields this version doesn't know are kept as they are.
+
+A record that fails is left out, and the rest of the file is read. Import says how many were left out and names the first; the file itself is never changed. Sync leaves damaged records in the Drive file as they are and never brings them onto a device. A file that isn't JSON, isn't from timedrive, is from a newer version, or has a table that isn't a list is refused whole, and nothing is written.
+
+Records that got into a device's database before these checks (December 2026) stay in it untouched but are not shown; Export still writes them, so no copy loses anything.
+
 ## Versions
 
 `schemaVersion` goes up whenever the format changes. The app reads every older version and upgrades it on import (see `migrations` in `src/domain/backup.ts`). A file from a newer version is refused with a message to update the app first, so nothing is half-read.

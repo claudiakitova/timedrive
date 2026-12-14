@@ -2,7 +2,7 @@
 // and nothing is ever removed outright (see types.ts for why).
 
 import { dailyCheckId, moveToDay, reorder as reorderSteaks } from '../domain/plan';
-import { merge, countRecords, type BackupFile } from '../domain/backup';
+import { checkData, merge, countRecords, type BackupFile } from '../domain/backup';
 import { TABLES, emptyData, type AllData, type DayPlan, type ISODate, type Task, type TableName } from '../domain/types';
 import { db, type PlannerDB, type Snapshot } from './db';
 
@@ -61,7 +61,9 @@ export async function reorder(steaks: Task[], from: number, to: number, d = db) 
   if (changed.length) await d.tasks.bulkPut(changed);
 }
 
-export async function readAll(d = db): Promise<AllData> {
+// Everything the database holds, damaged records too. For copies (export,
+// snapshots), never for screens.
+export async function readRaw(d = db): Promise<AllData> {
   const data = emptyData();
   await d.transaction('r', TABLES.map((t) => d[t]), async () => {
     for (const t of TABLES) (data[t] as Row[]) = await table(d, t).toArray();
@@ -69,6 +71,14 @@ export async function readAll(d = db): Promise<AllData> {
   return data;
 }
 
+// What the screens get: every good record. A damaged record (one that got in
+// before records were checked, Dec 2026) stays in the database untouched but
+// is kept out of sight, so one bad line can't blank a screen.
+export async function readAll(d = db): Promise<AllData> {
+  return checkData(await readRaw(d)).data;
+}
+
+// Replaces everything: only for restoring a copy.
 export async function writeAll(data: AllData, d: PlannerDB = db) {
   await d.transaction('rw', TABLES.map((t) => d[t]), async () => {
     for (const t of TABLES) {
@@ -78,12 +88,20 @@ export async function writeAll(data: AllData, d: PlannerDB = db) {
   });
 }
 
+// Writes merged records over the ones with the same id and leaves the rest,
+// so a damaged record that was kept out of the merge is not wiped either.
+export async function putAll(data: AllData, d: PlannerDB = db) {
+  await d.transaction('rw', TABLES.map((t) => d[t]), async () => {
+    for (const t of TABLES) await table(d, t).bulkPut(data[t] as Row[]);
+  });
+}
+
 // ---- Snapshots (automatic backups inside the browser) ----
 
 export const KEEP_SNAPSHOTS = 14;
 
 export async function takeSnapshot(reason: Snapshot['reason'], d = db) {
-  const data = await readAll(d);
+  const data = await readRaw(d);
   await d.snapshots.add({ takenAt: now(), reason, records: countRecords(data), data });
   const all = await d.snapshots.orderBy('takenAt').primaryKeys();
   if (all.length > KEEP_SNAPSHOTS) await d.snapshots.bulkDelete(all.slice(0, all.length - KEEP_SNAPSHOTS));
@@ -116,11 +134,14 @@ export async function restoreSnapshot(id: number, d = db) {
 
 // ---- Import ----
 
+// The file must come from parseBackup, which has already left out damaged
+// records. Only good records on both sides are merged, so nothing damaged is
+// written anywhere.
 export async function importBackup(file: BackupFile, d = db) {
   await takeSnapshot('before-import', d);
   const local = await readAll(d);
   const result = merge(local, file.data);
-  await writeAll(result.data, d);
+  await putAll(result.data, d);
   return result;
 }
 

@@ -31,7 +31,25 @@ const migrations: Record<number, (data: Record<string, unknown>) => Record<strin
   // 1: (data) => ({ ...data, ... }),
 };
 
-export function parseBackup(text: string): BackupFile {
+// A record the app could not use: which one, and the first field that was
+// wrong. Damaged records are left out, never guessed at or repaired.
+export interface Skipped {
+  table: TableName;
+  index: number;
+  id?: string;
+  field: string;
+  row: unknown; // as it was, so a copy can carry it along untouched
+}
+
+export interface ParsedBackup extends BackupFile {
+  skipped: Skipped[];
+}
+
+// Reads a backup file. A file that is not ours, is too new, or is not built
+// of lists is refused whole. Inside the lists, each record is checked on its
+// own: damaged ones are skipped and listed in `skipped`, the rest come in.
+// One bad line in five years of plans must not cost the other 40,000.
+export function parseBackup(text: string): ParsedBackup {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -50,42 +68,157 @@ export function parseBackup(text: string): BackupFile {
   let data = (file.data && typeof file.data === 'object' ? file.data : {}) as Record<string, unknown>;
   for (let v = version; v < SCHEMA_VERSION; v++) data = migrations[v](data);
 
-  const out = emptyData();
+  const lists = emptyData();
   for (const table of TABLES) {
     const rows = data[table];
     if (rows === undefined) continue;
     if (!Array.isArray(rows)) throw new BackupError('bad-record', `"${table}" is not a list.`);
-    rows.forEach((row, i) => checkRecord(table, row, i));
-    (out[table] as unknown[]) = rows;
+    (lists[table] as unknown[]) = rows;
   }
+  const { data: out, skipped } = checkData(lists);
   return {
     app: APP_ID,
     schemaVersion: SCHEMA_VERSION,
     exportedAt: typeof file.exportedAt === 'string' ? file.exportedAt : '',
     data: out,
+    skipped,
   };
 }
 
-const required: Record<TableName, string[]> = {
-  tasks: ['title', 'kind'],
-  elephants: ['title', 'status'],
-  dailyItems: ['title', 'weekdays'],
-  dailyChecks: ['dailyItemId', 'date'],
-  dayPlans: ['date'],
-  memoir: ['date', 'text'],
-  rewards: ['text'],
-};
+// ---- What a good record looks like ----
 
-function checkRecord(table: TableName, row: unknown, i: number) {
+type Check = (v: unknown) => boolean;
+
+const text: Check = (v) => typeof v === 'string';
+const ref: Check = (v) => typeof v === 'string' && v.length > 0;
+const num: Check = (v) => typeof v === 'number' && Number.isFinite(v);
+const bool: Check = (v) => typeof v === 'boolean';
+const oneOf = (...ok: string[]): Check => (v) => typeof v === 'string' && ok.includes(v);
+
+const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+// YYYY-MM-DD, and a day that exists (no February 30).
+export const isDay: Check = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const y = +v.slice(0, 4);
+  const m = +v.slice(5, 7);
+  const d = +v.slice(8, 10);
+  if (m < 1 || m > 12 || d < 1) return false;
+  if (m === 2 && d === 29) return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  return d <= DAYS_IN[m - 1];
+};
+// HH:mm, 24-hour.
+const isTime: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+// A full ISO timestamp. Merging compares these as text, so they must start
+// with the date, not just be something Date.parse understands.
+const isStamp: Check = (v) =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && !Number.isNaN(Date.parse(v));
+const weekdays: Check = (v) => Array.isArray(v) && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+
+// field: [check, required]
+type Shape = Record<string, [Check, boolean]>;
+const BASE: Shape = { id: [ref, true], createdAt: [isStamp, true], updatedAt: [isStamp, true], deletedAt: [isStamp, false] };
+const SHAPES: Record<TableName, Shape> = {
+  tasks: {
+    ...BASE,
+    title: [text, true],
+    notes: [text, false],
+    kind: [oneOf('rigid', 'flexible'), true],
+    tag: [oneOf('frog', 'steak'), false],
+    date: [isDay, false],
+    time: [isTime, false],
+    durationMin: [num, false],
+    deadline: [isDay, false],
+    elephantId: [ref, false],
+    order: [num, false],
+    doneAt: [isStamp, false],
+  },
+  elephants: {
+    ...BASE,
+    title: [text, true],
+    why: [text, false],
+    targetDate: [isDay, false],
+    status: [oneOf('active', 'done', 'dropped'), true],
+  },
+  dailyItems: { ...BASE, title: [text, true], weekdays: [weekdays, true], active: [bool, true], order: [num, true] },
+  dailyChecks: { ...BASE, dailyItemId: [ref, true], date: [isDay, true] },
+  dayPlans: { ...BASE, date: [isDay, true], frogId: [ref, false], mainTaskId: [ref, false], mainSteakId: [ref, false] },
+  memoir: { ...BASE, date: [isDay, true], text: [text, true] },
+  rewards: { ...BASE, text: [text, true], afterTaskId: [ref, false], claimedAt: [isStamp, false] },
+};
+const FIELDS = Object.fromEntries(TABLES.map((t) => [t, Object.entries(SHAPES[t])])) as Record<TableName, [string, [Check, boolean]][]>;
+
+// The first field of a record that is wrong, or undefined when it is good.
+// A missing optional field is fine (null counts as missing); fields this
+// version does not know are left alone.
+export function badField(table: TableName, row: unknown): string | undefined {
+  const r = inspect(table, row);
+  return r === NULL_SEEN ? undefined : r;
+}
+
+const NULL_SEEN = 1;
+function inspect(table: TableName, row: unknown): string | typeof NULL_SEEN | undefined {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return 'record';
   const r = row as Record<string, unknown>;
-  const ok =
-    r &&
-    typeof r === 'object' &&
-    typeof r.id === 'string' &&
-    typeof r.createdAt === 'string' &&
-    typeof r.updatedAt === 'string' &&
-    required[table].every((f) => r[f] !== undefined && r[f] !== null);
-  if (!ok) throw new BackupError('bad-record', `Record ${i + 1} in "${table}" is incomplete.`);
+  let nullSeen = false;
+  for (const [field, [check, required]] of FIELDS[table]) {
+    const v = r[field];
+    if (v === undefined || v === null) {
+      if (required) return field;
+      if (v === null) nullSeen = true;
+    } else if (!check(v)) {
+      return field;
+    }
+  }
+  return nullSeen ? NULL_SEEN : undefined;
+}
+
+// Splits data into what the screens can use and what is damaged. Good
+// records are passed through as they are (the same objects), except that an
+// optional field holding null is dropped from a copy, so screens see it as
+// missing. When nothing is wrong, the same arrays come back.
+export function checkData(data: AllData): { data: AllData; skipped: Skipped[] } {
+  const out = emptyData();
+  const skipped: Skipped[] = [];
+  for (const table of TABLES) {
+    const rows = data[table] as unknown[];
+    let kept: unknown[] | null = null; // copied only once something changes
+    for (let index = 0; index < rows.length; index++) {
+      const row = rows[index];
+      const r = inspect(table, row);
+      if (r === undefined) {
+        kept?.push(row);
+        continue;
+      }
+      kept ??= rows.slice(0, index);
+      if (r === NULL_SEEN) {
+        kept.push(Object.fromEntries(Object.entries(row as object).filter(([, v]) => v !== null)));
+      } else {
+        const id = (row as { id?: unknown } | null)?.id;
+        skipped.push({ table, index, field: r, id: typeof id === 'string' ? id : undefined, row });
+      }
+    }
+    (out[table] as unknown[]) = kept ?? rows;
+  }
+  return { data: out, skipped };
+}
+
+// One line naming the first damaged record, for a message to the person.
+export function describeSkipped(s: Skipped): string {
+  return `${s.table} record ${s.index + 1}${s.id ? ` (${s.id})` : ''}: ${s.field}`;
+}
+
+// A copy of `data` with damaged records put back in, for writing a file that
+// had them: nothing that was in it is lost, and every reader skips them again.
+// One whose id now has a good record is dropped: the good one replaces it.
+export function withSkipped(data: AllData, skipped: Skipped[]): AllData {
+  if (!skipped.length) return data;
+  const out = { ...data };
+  for (const table of new Set(skipped.map((s) => s.table))) {
+    const ids = new Set((data[table] as Base[]).map((r) => r.id));
+    const back = skipped.filter((s) => s.table === table && !(s.id && ids.has(s.id))).map((s) => s.row);
+    (out[table] as unknown[]) = [...data[table], ...back];
+  }
+  return out;
 }
 
 export interface MergeResult {

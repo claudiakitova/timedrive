@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BackupError, makeBackup, merge, parseBackup, reconcile, SCHEMA_VERSION } from './backup';
+import { BackupError, badField, checkData, describeSkipped, isDay, makeBackup, merge, parseBackup, reconcile, SCHEMA_VERSION } from './backup';
 import { emptyData, type Task } from './types';
 
 const task = (id: string, updatedAt: string, extra: Partial<Task> = {}): Task => ({
@@ -25,7 +25,6 @@ describe('parseBackup', () => {
     ['not json', 'not-json'],
     [JSON.stringify({ hello: 1 }), 'not-ours'],
     [JSON.stringify({ app: 'timedrive', schemaVersion: SCHEMA_VERSION + 1, data: {} }), 'too-new'],
-    [JSON.stringify({ app: 'timedrive', schemaVersion: 1, data: { tasks: [{ id: 'x' }] } }), 'bad-record'],
     [JSON.stringify({ app: 'timedrive', schemaVersion: 1, data: { tasks: 'oops' } }), 'bad-record'],
   ])('refuses %s', (text, code) => {
     expect(() => parseBackup(text)).toThrow(BackupError);
@@ -34,6 +33,90 @@ describe('parseBackup', () => {
     } catch (e) {
       expect((e as BackupError).code).toBe(code);
     }
+  });
+});
+
+const T = '2026-12-01T09:00:00.000Z';
+const base = { createdAt: T, updatedAt: T };
+const file = (data: object) => JSON.stringify({ app: 'timedrive', schemaVersion: 1, exportedAt: '', data });
+
+describe('damaged records', () => {
+  // Every case the checker found getting past the old check (Dec 13, 2026)
+  // and then blanking a screen, plus the type rules behind them.
+  it.each([
+    ['a task with a numeric date', 'tasks', { ...base, id: 't', title: 'x', kind: 'flexible', date: 20261201 }, 'date'],
+    ['a task made "yesterday"', 'tasks', { id: 'f', createdAt: 'yesterday', updatedAt: 'yesterday', title: 'frog', kind: 'flexible', tag: 'frog' }, 'createdAt'],
+    ['a memoir entry with an empty date', 'memoir', { ...base, id: 'm', date: '', text: 'hi' }, 'date'],
+    ['a task of kind banana', 'tasks', { ...base, id: 'k', title: 'z', kind: 'banana', date: '2026-12-13' }, 'kind'],
+    ['a daily item with weekdays 5', 'dailyItems', { ...base, id: 'd', title: 'walk', weekdays: 5, active: true, order: 0 }, 'weekdays'],
+    ['a task with deadline Friday', 'tasks', { ...base, id: 't', title: 'report', kind: 'flexible', date: '2026-12-13', deadline: 'Friday' }, 'deadline'],
+    ['February 30', 'tasks', { ...base, id: 't', title: 'x', kind: 'flexible', date: '2026-02-30' }, 'date'],
+    ['a time of 25:00', 'tasks', { ...base, id: 't', title: 'x', kind: 'rigid', time: '25:00' }, 'time'],
+    ['a time without minutes', 'tasks', { ...base, id: 't', title: 'x', kind: 'rigid', time: '9' }, 'time'],
+    ['a duration as text', 'tasks', { ...base, id: 't', title: 'x', kind: 'rigid', durationMin: '60' }, 'durationMin'],
+    ['a task with only an id', 'tasks', { id: 'x' }, 'createdAt'],
+    ['a title that is a number', 'tasks', { ...base, id: 't', title: 5, kind: 'flexible' }, 'title'],
+    ['a numeric id', 'tasks', { ...base, id: 7, title: 'x', kind: 'flexible' }, 'id'],
+    ['an empty id', 'tasks', { ...base, id: '', title: 'x', kind: 'flexible' }, 'id'],
+    ['a tag of toad', 'tasks', { ...base, id: 't', title: 'x', kind: 'flexible', tag: 'toad' }, 'tag'],
+    ['a done time that is true', 'tasks', { ...base, id: 't', title: 'x', kind: 'flexible', doneAt: true }, 'doneAt'],
+    ['an elephant status of paused', 'elephants', { ...base, id: 'e', title: 'x', status: 'paused' }, 'status'],
+    ['weekday 7', 'dailyItems', { ...base, id: 'd', title: 'x', weekdays: [1, 7], active: true, order: 0 }, 'weekdays'],
+    ['weekday 1.5', 'dailyItems', { ...base, id: 'd', title: 'x', weekdays: [1.5], active: true, order: 0 }, 'weekdays'],
+    ['active as text', 'dailyItems', { ...base, id: 'd', title: 'x', weekdays: [1], active: 'yes', order: 0 }, 'active'],
+    ['a check with no item', 'dailyChecks', { ...base, id: 'c', date: '2026-12-01' }, 'dailyItemId'],
+    ['a day plan with a numeric main task', 'dayPlans', { ...base, id: '2026-12-01', date: '2026-12-01', mainTaskId: 3 }, 'mainTaskId'],
+    ['a reward claimed "soon"', 'rewards', { ...base, id: 'r', text: 'cake', claimedAt: 'soon' }, 'claimedAt'],
+    ['a record that is a list', 'memoir', [1, 2], 'record'],
+    ['a record that is null', 'memoir', null, 'record'],
+    ['a deletedAt that is a number', 'memoir', { ...base, id: 'm', date: '2026-12-01', text: 'x', deletedAt: 1 }, 'deletedAt'],
+  ] as const)('skips %s', (_name, table, row, field) => {
+    expect(badField(table, row)).toBe(field);
+    const good = { ...base, id: 'good', title: 'kept', kind: 'flexible' };
+    const back = parseBackup(file({ [table]: [row], tasks: table === 'tasks' ? [good, row] : [good] }));
+    expect(back.data.tasks.map((t) => t.id)).toEqual(['good']);
+    expect(back.skipped).toHaveLength(1);
+    expect(back.skipped[0].field).toBe(field);
+  });
+
+  it('keeps every record the app itself writes', () => {
+    const rows = {
+      tasks: [
+        { ...base, id: 'a', title: '', kind: 'rigid', tag: 'frog', date: '2028-02-29', time: '23:59', durationMin: 0, deadline: '2026-12-31', order: 2, elephantId: 'e', doneAt: T, deletedAt: T, notes: '🐸' },
+        { ...base, id: 'constructor', title: 'Я'.repeat(400), kind: 'flexible' },
+      ],
+      elephants: [{ ...base, id: 'e', title: 'x', status: 'dropped', why: 'y', targetDate: '2027-01-01' }],
+      dailyItems: [{ ...base, id: 'd', title: 'x', weekdays: [], active: false, order: 0 }],
+      dailyChecks: [{ ...base, id: 'd_2026-12-01', dailyItemId: 'd', date: '2026-12-01' }],
+      dayPlans: [{ ...base, id: '2026-12-01', date: '2026-12-01', frogId: 'a' }],
+      memoir: [{ ...base, id: 'm', date: '2026-12-01', text: '' }],
+      rewards: [{ ...base, id: 'r', text: 'cake', afterTaskId: 'a', claimedAt: T }],
+    };
+    const back = parseBackup(file(rows));
+    expect(back.skipped).toEqual([]);
+    expect(back.data).toEqual(rows);
+  });
+
+  it('treats null in an optional field as missing', () => {
+    const back = parseBackup(file({ tasks: [{ ...base, id: 't', title: 'x', kind: 'flexible', date: null, deadline: null }] }));
+    expect(back.skipped).toEqual([]);
+    expect(back.data.tasks[0]).toEqual({ ...base, id: 't', title: 'x', kind: 'flexible' });
+  });
+
+  it('gives back the same lists when nothing is wrong, so loading stays cheap', () => {
+    const data = emptyData();
+    data.tasks.push(task('a', T));
+    expect(checkData(data).data.tasks).toBe(data.tasks);
+  });
+
+  it('names the damaged record in plain words', () => {
+    const back = parseBackup(file({ memoir: [{ ...base, id: 'ok', date: '2026-12-01', text: 'x' }, { ...base, id: 'm9', date: '', text: 'x' }] }));
+    expect(describeSkipped(back.skipped[0])).toBe('memoir record 2 (m9): date');
+  });
+
+  it('knows real days', () => {
+    expect(['2024-02-29', '2000-02-29', '2026-12-31'].map(isDay)).toEqual([true, true, true]);
+    expect(['1900-02-29', '2026-04-31', '2026-13-01', '2026-00-10', '2026-1-01', ' 2026-01-01'].map(isDay)).toEqual([false, false, false, false, false, false]);
   });
 });
 

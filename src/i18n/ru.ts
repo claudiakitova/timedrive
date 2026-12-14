@@ -142,6 +142,8 @@ export const ru: Strings = {
   importHint: 'Объединяет файл с тем, что здесь. Ничего не теряется: у каждой записи остаётся более новая версия.',
   importDone: (added, updated) => `Готово. Добавлено: ${added}, обновлено: ${updated}.`,
   importFailed: (msg) => `Не удалось импортировать: ${msg}`,
+  importSkipped: (added, updated, skipped, first) =>
+    `Готово. Добавлено: ${added}, обновлено: ${updated}. Пропущено повреждённых записей: ${skipped} (первая: ${first}). Сам файл не изменился.`,
   lastExport: (d) => `Последний экспорт: ${d}`,
   neverExported: 'Экспорта ещё не было',
   exportReminder: 'Последний экспорт был больше недели назад.',
@@ -167,6 +169,7 @@ export const ru: Strings = {
   driveReconnect: 'Чтобы продолжить синхронизацию, войдите в Google ещё раз.',
   driveReconnectBtn: 'Войти снова',
   driveError: (msg) => `Не удалось синхронизировать: ${msg}`,
+  driveSkipped: (n) => `Повреждённых записей в файле на Диске: ${n}. Они пропущены и остаются в файле.`,
   driveFile: 'Файл называется «timedrive data.json». Диск хранит его прежние версии.',
   storage: 'Хранилище',
   persistedDrive: 'Копия также хранится в вашем Google Диске.',
