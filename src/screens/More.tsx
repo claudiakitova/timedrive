@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getMeta, importBackup, listSnapshots, readRaw, restoreSnapshot, setMeta } from '../data/store';
-import { BackupError, countRecords, describeSkipped, makeBackup, parseBackup } from '../domain/backup';
+import { BackupError, makeBackup, parseBackup } from '../domain/backup';
 import { today } from '../domain/dates';
 import { tipIndexFor } from '../domain/plan';
-import type { AllData } from '../domain/types';
+import { TABLES, type AllData, type Base } from '../domain/types';
+import { safety } from '../domain/safety';
 import { useI18n, type Lang } from '../i18n';
 import { tips } from '../i18n/tips';
 import { useToast } from '../ui/data';
@@ -16,7 +17,6 @@ import { Card, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
 
 const REPO_URL = 'https://github.com/claudiakitova/timedrive';
-const WEEK_MS = 7 * 86_400_000;
 
 export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => void }) {
   const { t, lang, setLang } = useI18n();
@@ -29,13 +29,36 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
   const drive = useDriveSync();
   const [pinOn, setPinOn] = useState(() => loadPin() !== null);
   const [pinMode, setPinMode] = useState<'on' | 'change' | 'off' | null>(null);
+  const [now] = useState(() => Date.now());
+  // How many records there are, and when the oldest was made.
+  const kept = useMemo(() => {
+    let records = 0;
+    let firstAt: string | undefined;
+    for (const table of TABLES) {
+      for (const r of data[table] as Base[]) {
+        if (r.deletedAt) continue;
+        records++;
+        if (!firstAt || r.createdAt < firstAt) firstAt = r.createdAt;
+      }
+    }
+    return { records, firstAt };
+  }, [data]);
 
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted, () => setPersisted(null));
   }, []);
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
+  const locale = lang === 'ru' ? 'ru-RU' : 'en-US';
+  const when = (iso: string) => new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  // "today at 10:42", "yesterday at 21:05", or the date.
+  const whenShort = (iso: string) => {
+    const d = new Date(iso);
+    const time = d.toLocaleTimeString(locale, { timeStyle: 'short' });
+    const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000);
+    if (days === 0) return t.todayAt(time);
+    if (days === 1) return t.yesterdayAt(time);
+    return d.toLocaleDateString(locale, { dateStyle: 'medium' });
+  };
 
   async function exportData() {
     // Everything the database holds, damaged records too: a file loses nothing.
@@ -68,61 +91,58 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
       const parsed = parseBackup(await file.text());
       const r = await importBackup(parsed);
       const n = parsed.skipped.length;
-      toast(n ? t.importSkipped(r.added, r.updated, n, describeSkipped(parsed.skipped[0])) : t.importDone(r.added, r.updated));
+      const first = parsed.skipped[0];
+      toast(n ? t.importSkipped(r.added, r.updated, n, t.recordIn(t.recordKinds[first.table], first.index + 1)) : t.importDone(r.added, r.updated));
     } catch (e) {
       toast(t.importFailed(e instanceof BackupError ? e.message : String(e)));
     }
   }
 
-  const stale = !lastExport || Date.now() - Date.parse(lastExport) > WEEK_MS;
+  const safe = safety({ ...kept, lastExportAt: lastExport, drive: drive.available ? drive.state : 'off', lastSyncAt: drive.lastSyncAt, now });
+  const glance = (() => {
+    const at = safe.at ? whenShort(safe.at) : '';
+    switch (safe.say) {
+      case 'exported':
+      case 'exportOld':
+      case 'drive':
+        return t.safe[safe.say](at);
+      case 'driveStuck':
+        return t.safe.driveStuck(safe.at && at);
+      default:
+        return t.safe[safe.say];
+    }
+  })();
 
   return (
     <>
       <TopBar center={<h1 className="topbar-title">{t.tabs.more}</h1>} />
       <main className="screen">
-        <Card title={t.tipOfDay}>
-          <p className="prose">{tips[tipIndexFor(today(), tips.length)][lang]}</p>
+        <Card title={t.backup} hint={<span className={safe.warn ? 'warn' : undefined} data-testid="safe-glance">{glance}</span>}>
+          <button type="button" className="row link-row" onClick={() => void exportData()}>
+            <span className="row-text">
+              <span className="row-title">{t.exportData}</span>
+              <span className="row-sub">{lastExport ? t.lastExport(when(lastExport)) : t.exportHint}</span>
+            </span>
+          </button>
+          <button type="button" className="row link-row" onClick={() => fileInput.current?.click()}>
+            <span className="row-text">
+              <span className="row-title">{t.importData}</span>
+              <span className="row-sub">{t.importHint}</span>
+            </span>
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            data-testid="import-file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void importFile(f);
+              e.target.value = '';
+            }}
+          />
         </Card>
-
-        <Card title={t.settings}>
-          <div className="group-row between">
-            <span>{t.language}</span>
-            <Segmented<Lang>
-              variant="light"
-              value={lang}
-              onChange={setLang}
-              label={t.language}
-              options={[
-                { value: 'en', label: 'English' },
-                { value: 'ru', label: 'Русский' },
-              ]}
-            />
-          </div>
-          <button type="button" className="row link-row" onClick={onShowIntro}>{t.showIntro}</button>
-        </Card>
-
-        <Card title={t.pin} hint={t.pinHint}>
-          {pinOn ? (
-            <>
-              <button type="button" className="row link-row" onClick={() => setPinMode('change')}>{t.pinChange}</button>
-              <button type="button" className="row link-row" onClick={() => setPinMode('off')}>{t.pinOff}</button>
-            </>
-          ) : (
-            <button type="button" className="row link-row" onClick={() => setPinMode('on')}>{t.pinOn}</button>
-          )}
-        </Card>
-        <Sheet className="sheet-center" open={pinMode !== null} onClose={() => setPinMode(null)} title={pinMode === 'off' ? t.pinOff : pinMode === 'change' ? t.pinChange : t.pinOn}>
-          {pinMode && (
-            <PinFlow
-              mode={pinMode}
-              onDone={(msg) => {
-                setPinMode(null);
-                setPinOn(loadPin() !== null);
-                if (msg) toast(msg);
-              }}
-            />
-          )}
-        </Sheet>
 
         {drive.available && (
           <Card title={t.drive} hint={drive.state === 'off' ? t.driveHint : undefined}>
@@ -171,32 +191,49 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
           </Card>
         )}
 
-        <Card title={t.backup} hint={countRecords(data) > 0 && stale ? <span className="warn">{lastExport ? t.exportReminder : t.neverExported}</span> : undefined}>
-          <button type="button" className="row link-row" onClick={() => void exportData()}>
-            <span className="row-text">
-              <span className="row-title">{t.exportData}</span>
-              <span className="row-sub">{lastExport ? t.lastExport(when(lastExport)) : t.exportHint}</span>
-            </span>
-          </button>
-          <button type="button" className="row link-row" onClick={() => fileInput.current?.click()}>
-            <span className="row-text">
-              <span className="row-title">{t.importData}</span>
-              <span className="row-sub">{t.importHint}</span>
-            </span>
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            data-testid="import-file"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void importFile(f);
-              e.target.value = '';
-            }}
-          />
+        <Card title={t.tipOfDay}>
+          <p className="prose">{tips[tipIndexFor(today(), tips.length)][lang]}</p>
         </Card>
+
+        <Card title={t.settings}>
+          <div className="group-row between">
+            <span>{t.language}</span>
+            <Segmented<Lang>
+              variant="light"
+              value={lang}
+              onChange={setLang}
+              label={t.language}
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'ru', label: 'Русский' },
+              ]}
+            />
+          </div>
+          <button type="button" className="row link-row" onClick={onShowIntro}>{t.showIntro}</button>
+        </Card>
+
+        <Card title={t.pin} hint={t.pinHint}>
+          {pinOn ? (
+            <>
+              <button type="button" className="row link-row" onClick={() => setPinMode('change')}>{t.pinChange}</button>
+              <button type="button" className="row link-row" onClick={() => setPinMode('off')}>{t.pinOff}</button>
+            </>
+          ) : (
+            <button type="button" className="row link-row" onClick={() => setPinMode('on')}>{t.pinOn}</button>
+          )}
+        </Card>
+        <Sheet className="sheet-center" open={pinMode !== null} onClose={() => setPinMode(null)} title={pinMode === 'off' ? t.pinOff : pinMode === 'change' ? t.pinChange : t.pinOn}>
+          {pinMode && (
+            <PinFlow
+              mode={pinMode}
+              onDone={(msg) => {
+                setPinMode(null);
+                setPinOn(loadPin() !== null);
+                if (msg) toast(msg);
+              }}
+            />
+          )}
+        </Sheet>
 
         <Card title={t.snapshots} hint={t.snapshotsHint}>
           {snapshots.map((s) => (
