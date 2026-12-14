@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { create, moveTasks, setHighlight, toggleDaily, update } from '../data/store';
 import { shiftDays, today as todayOf, weekOf } from '../domain/dates';
 import {
@@ -10,7 +10,6 @@ import {
   inbox,
   isDone,
   leftBehind,
-  steakCandidates,
   tasksForDays,
   tipIndexFor,
 } from '../domain/plan';
@@ -21,6 +20,7 @@ import { useTick } from '../ui/data';
 import { Badge, IconCalendar, IconLeft, IconPlus, IconRight } from '../ui/icons';
 import { Card, Check, Segmented, Sheet } from '../ui/parts';
 import { TaskRow } from '../ui/TaskRow';
+import { followToday, isEvening, steakChoices } from '../domain/day';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
@@ -30,21 +30,49 @@ const slotField = { main: 'mainTaskId', frog: 'frogId', steak: 'mainSteakId' } a
 export function Plan({ data }: { data: AllData }) {
   const { t, fmt, lang } = useI18n();
   const tick = useTick();
-  const realToday = todayOf();
+  const [now, setNow] = useState(() => new Date());
+  const realToday = todayOf(now);
   const [day, setDay] = useState<ISODate>(realToday);
+  const lastToday = useRef(realToday);
+
+  // iOS keeps the app in memory overnight. When it comes back (or a minute
+  // passes while it is open), whoever was looking at the old today sees the
+  // new today; a date chosen on purpose stays.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      const next = new Date();
+      const prev = lastToday.current;
+      const nextToday = todayOf(next);
+      lastToday.current = nextToday;
+      setNow(next);
+      setDay((d) => followToday(d, prev, nextToday));
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(timer);
+    };
+  }, []);
   const [mode, setMode] = useState<'day' | 'week'>('day');
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const [picking, setPicking] = useState<Slot | null>(null);
   const dateInput = useRef<HTMLInputElement>(null);
 
-  const days = mode === 'day' ? [day] : weekOf(day);
-  const { rigid, flexible } = tasksForDays(data.tasks, days);
-  const plan = data.dayPlans.find((p) => p.date === day && alive(p));
-  const hl = highlights(plan, data.tasks);
-  const daily = dailyFor(data.dailyItems, data.dailyChecks, day);
-  const behind = days.includes(realToday) ? leftBehind(data.tasks, realToday) : [];
+  // Everything below is worked out from the data only when the data or the
+  // day changes, not on every keystroke or tick of a sheet.
+  const days = useMemo(() => (mode === 'day' ? [day] : weekOf(day)), [mode, day]);
+  const { rigid, flexible } = useMemo(() => tasksForDays(data.tasks, days), [data.tasks, days]);
+  const plan = useMemo(() => data.dayPlans.find((p) => p.date === day && alive(p)), [data.dayPlans, day]);
+  const hl = useMemo(() => highlights(plan, data.tasks), [plan, data.tasks]);
+  const daily = useMemo(() => dailyFor(data.dailyItems, data.dailyChecks, day), [data.dailyItems, data.dailyChecks, day]);
+  const showsToday = days.includes(realToday);
+  const behind = useMemo(() => (showsToday ? leftBehind(data.tasks, realToday) : []), [showsToday, data.tasks, realToday]);
   const showEvening =
-    mode === 'day' && day === realToday && new Date().getHours() >= 18 && !data.memoir.some((m) => alive(m) && m.date === day);
+    mode === 'day' && day === realToday && isEvening(now) && !data.memoir.some((m) => alive(m) && m.date === day);
 
   const title =
     mode === 'day'
@@ -217,26 +245,34 @@ function EveningPrompt({ day }: { day: ISODate }) {
 
 function Picker({ slot, day, data, current, onClose }: { slot: Slot | null; day: ISODate; data: AllData; current?: Task; onClose: () => void }) {
   const { t } = useI18n();
-  const [text, setText] = useState('');
-  if (!slot) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
+  const title = slot === 'main' ? t.mainOfDay : slot === 'frog' ? t.frogOfDay : slot === 'steak' ? t.steakOfDay : '';
+  return (
+    <Sheet open={Boolean(slot)} onClose={onClose} title={title}>
+      {slot && <PickerBody key={slot} slot={slot} day={day} data={data} current={current} onClose={onClose} />}
+    </Sheet>
+  );
+}
 
-  const { rigid, flexible } = tasksForDays(data.tasks, [day]);
-  const onDay = [...rigid, ...flexible].filter((x) => !isDone(x));
-  let candidates: { task: Task; note?: string }[];
-  if (slot === 'main') {
-    candidates = [...onDay, ...inbox(data.tasks)].map((task) => ({ task }));
-  } else if (slot === 'frog') {
-    candidates = frogs(data.tasks).map((task) => ({ task, note: t.waiting(frogAgeDays(task, day)) }));
-  } else {
+function PickerBody({ slot, day, data, current, onClose }: { slot: Slot; day: ISODate; data: AllData; current?: Task; onClose: () => void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState('');
+
+  // Worked out once per opening (and per data change), not per keystroke.
+  const candidates = useMemo(() => {
+    const { rigid, flexible } = tasksForDays(data.tasks, [day]);
+    const onDay = [...rigid, ...flexible].filter((x) => !isDone(x));
+    if (slot === 'main') return [...onDay, ...inbox(data.tasks)].map((task) => ({ task, note: undefined as string | undefined }));
+    if (slot === 'frog') return frogs(data.tasks).map((task) => ({ task, note: t.waiting(frogAgeDays(task, day)) }));
+    const goalTitle = new Map(data.elephants.map((e) => [e.id, e.title]));
     const seen = new Set<string>();
-    candidates = [...onDay.filter((x) => x.tag === 'steak'), ...steakCandidates(data.elephants, data.tasks)]
+    return [...onDay.filter((x) => x.tag === 'steak'), ...steakChoices(data.elephants, data.tasks)]
       .filter((x) => !seen.has(x.id) && seen.add(x.id))
-      .map((task) => ({ task, note: data.elephants.find((e) => e.id === task.elephantId)?.title }));
-  }
+      .map((task) => ({ task, note: task.elephantId ? goalTitle.get(task.elephantId) : undefined }));
+  }, [slot, day, data.tasks, data.elephants, t]);
 
   async function choose(task: Task) {
     if (task.date !== day && task.kind === 'flexible') await update<Task>('tasks', task.id, { date: day });
-    await setHighlight(day, slotField[slot!], task.id);
+    await setHighlight(day, slotField[slot], task.id);
     onClose();
   }
 
@@ -249,14 +285,13 @@ function Picker({ slot, day, data, current, onClose }: { slot: Slot | null; day:
       date: day,
       tag: slot === 'frog' ? 'frog' : slot === 'steak' ? 'steak' : undefined,
     });
-    await setHighlight(day, slotField[slot!], task.id);
+    await setHighlight(day, slotField[slot], task.id);
     setText('');
     onClose();
   }
 
-  const title = slot === 'main' ? t.mainOfDay : slot === 'frog' ? t.frogOfDay : t.steakOfDay;
   return (
-    <Sheet open onClose={onClose} title={title}>
+    <>
       <form
         className="quick-add boxed"
         onSubmit={(e) => {
@@ -290,6 +325,6 @@ function Picker({ slot, day, data, current, onClose }: { slot: Slot | null; day:
           {t.unpin}
         </button>
       )}
-    </Sheet>
+    </>
   );
 }
