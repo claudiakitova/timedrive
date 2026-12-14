@@ -64,7 +64,6 @@ export const ru: Strings = {
   freshPicked: (n) => `Выбрано ${n} из 3`,
   takeToday: 'Взять на сегодня',
   restToInbox: 'Отправить остальные во входящие',
-  showAll: (n) => `Показать все (${n})`,
 
   eveningPrompt: 'Что сегодня получилось?',
   eveningPlaceholder: 'Запишите одно хорошее…',
