@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { shiftDays } from './dates';
-import { taskIndex } from './lists';
+import { JOYS_RECENT_DAYS, LIST_PAGE, joysView, page, taskIndex } from './lists';
 import { alive, frogs, inbox } from './plan';
 import type { AllData, Reward, Task } from './types';
 
+const DAY = '2026-12-14';
 const START = '2021-12-14';
 
 // Five years of the method: 15,000 tasks in all, of them 291 frogs still
@@ -51,19 +52,20 @@ function before(data: AllData) {
   return { rows: f.length + i.length + rewards.length, titles };
 }
 
+// What it computes now: one walk to index the tasks, the lists, and only the
+// first LIST_PAGE rows of each drawn; joys enjoyed long ago folded away.
 function after(data: AllData) {
   const byId = taskIndex(data.tasks);
-  const f = frogs(data.tasks);
-  const i = inbox(data.tasks);
-  const rewards = data.rewards
-    .filter(alive)
-    .sort((a, b) => Number(Boolean(a.claimedAt)) - Number(Boolean(b.claimedAt)) || a.createdAt.localeCompare(b.createdAt));
-  const titles = rewards.map((r) => (r.afterTaskId ? byId.get(r.afterTaskId) : undefined)?.title);
-  return { rows: f.length + i.length + rewards.length, titles };
+  const f = page(frogs(data.tasks), false);
+  const i = page(inbox(data.tasks), false);
+  const joys = joysView(data.rewards, byId, DAY);
+  const j = page(joys.current, false);
+  const titles = [...joys.current, ...joys.earlier].map((row) => [row.reward.id, row.afterTitle]);
+  return { rows: f.shown.length + i.shown.length + j.shown.length, titles };
 }
 
-function msPerRun(fn: () => unknown, runs = 20) {
-  fn();
+function msPerRun(fn: () => unknown, runs = 30) {
+  for (let k = 0; k < 5; k++) fn();
   const t0 = performance.now();
   for (let k = 0; k < runs; k++) fn();
   return (performance.now() - t0) / runs;
@@ -87,11 +89,82 @@ describe('Lists with five years of data', () => {
     expect(data.rewards).toHaveLength(464);
   });
 
-  it('gives the same titles as before, faster', () => {
-    expect(after(data).titles).toEqual(before(data).titles);
+  it('draws at most a page of each list and computes faster than before', () => {
+    // The same task titles as the old scan found.
+    const sorted = data.rewards.filter(alive).sort((a, b) => Number(Boolean(a.claimedAt)) - Number(Boolean(b.claimedAt)) || a.createdAt.localeCompare(b.createdAt));
+    const oldTitles = before(data).titles;
+    const oldById = new Map(sorted.map((r, k) => [r.id, oldTitles[k]]));
+    const newTitles = after(data).titles;
+    expect(newTitles).toHaveLength(464);
+    for (const [id, title] of newTitles) expect(title).toBe(oldById.get(id as string));
+
     const b = msPerRun(() => before(data));
     const a = msPerRun(() => after(data));
-    console.log(`Lists compute, five years: before ${b.toFixed(2)} ms, after ${a.toFixed(2)} ms; rows drawn ${before(data).rows}`);
+    const rowsBefore = before(data).rows;
+    const rowsAfter = after(data).rows;
+    console.log(`Lists, five years: compute before ${b.toFixed(2)} ms, after ${a.toFixed(2)} ms; rows drawn before ${rowsBefore}, after ${rowsAfter}`);
+    expect(rowsAfter).toBeLessThanOrEqual(3 * LIST_PAGE);
     expect(a).toBeLessThan(b);
+  });
+});
+
+function joy(id: string, fields: Partial<Reward>): Reward {
+  return { id, text: id, createdAt: '2026-01-01T08:00:00.000Z', updatedAt: '2026-01-01T08:00:00.000Z', ...fields };
+}
+
+describe('joysView', () => {
+  const byId = taskIndex([{ id: 'x', title: 'Call the bank', kind: 'flexible', createdAt: '2026-01-01T08:00:00.000Z', updatedAt: '2026-01-01T08:00:00.000Z' }]);
+
+  it('puts joys still waiting first, oldest first, then recently enjoyed ones, newest first', () => {
+    const v = joysView(
+      [
+        joy('old-claim', { claimedAt: '2026-12-01T20:00:00.000Z' }),
+        joy('new-open', { createdAt: '2026-06-01T08:00:00.000Z' }),
+        joy('old-open', { createdAt: '2026-02-01T08:00:00.000Z' }),
+        joy('new-claim', { claimedAt: '2026-12-10T20:00:00.000Z' }),
+      ],
+      byId,
+      DAY,
+    );
+    expect(v.current.map((r) => r.reward.id)).toEqual(['old-open', 'new-open', 'new-claim', 'old-claim']);
+    expect(v.earlier).toEqual([]);
+  });
+
+  it(`folds joys enjoyed more than ${JOYS_RECENT_DAYS} days ago into earlier, newest first`, () => {
+    const v = joysView(
+      [
+        joy('a', { claimedAt: '2025-03-01T12:00:00.000Z' }),
+        joy('b', { claimedAt: '2026-11-14T12:00:00.000Z' }), // exactly 30 days: still shown
+        joy('c', { claimedAt: '2026-11-13T12:00:00.000Z' }), // 31 days: earlier
+      ],
+      byId,
+      DAY,
+    );
+    expect(v.current.map((r) => r.reward.id)).toEqual(['b']);
+    expect(v.earlier.map((r) => r.reward.id)).toEqual(['c', 'a']);
+  });
+
+  it('leaves out deleted joys and names the task that earns one', () => {
+    const v = joysView([joy('gone', { deletedAt: '2026-12-01T00:00:00.000Z' }), joy('earned', { afterTaskId: 'x' }), joy('lost', { afterTaskId: 'nope' })], byId, DAY);
+    expect(v.current.map((r) => [r.reward.id, r.afterTitle])).toEqual([
+      ['earned', 'Call the bank'],
+      ['lost', undefined],
+    ]);
+  });
+});
+
+describe('page', () => {
+  const rows = Array.from({ length: 31 }, (_, k) => k);
+
+  it('shows the first 30 and counts the rest', () => {
+    const p = page(rows, false);
+    expect(p.shown).toHaveLength(LIST_PAGE);
+    expect(p.shown[0]).toBe(0);
+    expect(p.hidden).toBe(1);
+  });
+
+  it('shows everything when asked, or when the list is short', () => {
+    expect(page(rows, true)).toEqual({ shown: rows, hidden: 0 });
+    expect(page(rows.slice(0, 30), false).hidden).toBe(0);
   });
 });

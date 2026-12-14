@@ -113,6 +113,9 @@ export const en = {
   addReward: 'Add a small joy',
   rewardEarned: (text: string) => `You earned it: ${text}`,
   claimed: 'enjoyed',
+  showAll: (n: number) => `Show all (${n})`,
+  showFewer: 'Show fewer',
+  joysEarlier: (n: number) => `Enjoyed earlier (${n})`,
 
   memoirDays: 'Days',
   memoirWeeks: 'Weeks',

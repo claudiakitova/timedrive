@@ -123,6 +123,9 @@ export const ru: Strings = {
   addReward: 'Добавить радость',
   rewardEarned: (text) => `Заслужено: ${text}`,
   claimed: 'получено',
+  showAll: (n) => `Показать все (${n})`,
+  showFewer: 'Свернуть',
+  joysEarlier: (n) => `Полученные раньше (${n})`,
 
   memoirDays: 'Дни',
   memoirWeeks: 'Недели',

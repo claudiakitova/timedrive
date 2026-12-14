@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { create, remove, setHighlight, update } from '../data/store';
 import { shiftDays, today } from '../domain/dates';
-import { taskIndex } from '../domain/lists';
+import { LIST_PAGE, joysView, page, taskIndex, type JoyRow } from '../domain/lists';
 import { alive, frogAgeDays, frogs, inbox } from '../domain/plan';
 import type { AllData, DailyItem, Reward, Task } from '../domain/types';
 import { useI18n } from '../i18n';
-import { IconTrash } from '../ui/icons';
+import { IconChevron, IconTrash } from '../ui/icons';
 import { Card, Check, Empty, QuickAdd } from '../ui/parts';
 import { TaskRow } from '../ui/TaskRow';
 import { TopBar } from '../ui/TopBar';
@@ -25,9 +25,38 @@ export function Lists({ data }: { data: AllData }) {
   const frogList = useMemo(() => frogs(data.tasks), [data.tasks]);
   const inboxList = useMemo(() => inbox(data.tasks), [data.tasks]);
   const dailyItems = useMemo(() => data.dailyItems.filter(alive).sort((a, b) => a.order - b.order), [data.dailyItems]);
-  const rewards = useMemo(
-    () => data.rewards.filter(alive).sort((a, b) => Number(Boolean(a.claimedAt)) - Number(Boolean(b.claimedAt)) || a.createdAt.localeCompare(b.createdAt)),
-    [data.rewards],
+  const joys = useMemo(() => joysView(data.rewards, byId, day), [data.rewards, byId, day]);
+
+  // Long lists draw their first rows; the person can ask for the rest.
+  const [showAll, setShowAll] = useState<Record<string, boolean>>({});
+  const toggle = (key: string) => setShowAll((s) => ({ ...s, [key]: !s[key] }));
+  const frogPage = page(frogList, Boolean(showAll.frogs));
+  const inboxPage = page(inboxList, Boolean(showAll.inbox));
+  const joyPage = page(joys.current, Boolean(showAll.joys));
+  const earlierPage = page(joys.earlier, Boolean(showAll.earlier));
+
+  const more = (key: string, hidden: number, total: number) =>
+    hidden > 0 ? (
+      <button type="button" className="lists-more" onClick={() => toggle(key)}>
+        {t.showAll(total)}
+      </button>
+    ) : showAll[key] && total > LIST_PAGE ? (
+      <button type="button" className="lists-more" onClick={() => toggle(key)}>
+        {t.showFewer}
+      </button>
+    ) : null;
+
+  const joyRow = ({ reward: r, afterTitle }: JoyRow) => (
+    <div key={r.id} className={`row${r.claimedAt ? ' done' : ''}`}>
+      <Check checked={Boolean(r.claimedAt)} onChange={(v) => void update<Reward>('rewards', r.id, { claimedAt: v ? new Date().toISOString() : undefined })} label={r.text} />
+      <span className="row-main static">
+        <span className="row-text">
+          <span className="row-title">{r.text}</span>
+          {afterTitle && <span className="row-sub">↳ {afterTitle}</span>}
+        </span>
+      </span>
+      <button type="button" className="tool" aria-label={t.delete} onClick={() => void remove('rewards', r.id)}><IconTrash /></button>
+    </div>
   );
 
   // 2026-11-29 was a Sunday (weekday 0); shifting it by wd gives that weekday.
@@ -38,7 +67,7 @@ export function Lists({ data }: { data: AllData }) {
       <TopBar center={<h1 className="topbar-title">{t.tabs.lists}</h1>} />
       <main className="screen">
         <Card title={t.frogs} hint={t.frogsHint}>
-          {frogList.map((f) => (
+          {frogPage.shown.map((f) => (
             <div key={f.id} className="row-wrap">
               <TaskRow task={f} onOpen={(task) => setDraft({ task })} extra={t.waiting(frogAgeDays(f, day))} />
               {frogPlan !== f.id && (
@@ -56,13 +85,15 @@ export function Lists({ data }: { data: AllData }) {
             </div>
           ))}
           {frogList.length === 0 && <Empty>{t.noFrogs}</Empty>}
+          {more('frogs', frogPage.hidden, frogList.length)}
           <QuickAdd placeholder={t.frogPlaceholder} label={t.add} onAdd={(title) => void create<Task>('tasks', { title, kind: 'flexible', tag: 'frog' })} />
         </Card>
 
         <Card title={t.inbox} hint={t.inboxHint}>
-          {inboxList.map((task) => (
+          {inboxPage.shown.map((task) => (
             <TaskRow key={task.id} task={task} onOpen={(x) => setDraft({ task: x })} />
           ))}
+          {more('inbox', inboxPage.hidden, inboxList.length)}
           <QuickAdd placeholder={t.titlePlaceholder} label={t.add} onAdd={(title) => void create<Task>('tasks', { title, kind: 'flexible' })} />
         </Card>
 
@@ -108,21 +139,16 @@ export function Lists({ data }: { data: AllData }) {
         </Card>
 
         <Card title={t.rewards} hint={t.rewardsHint}>
-          {rewards.map((r) => {
-            const task = r.afterTaskId ? byId.get(r.afterTaskId) : undefined;
-            return (
-              <div key={r.id} className={`row${r.claimedAt ? ' done' : ''}`}>
-                <Check checked={Boolean(r.claimedAt)} onChange={(v) => void update<Reward>('rewards', r.id, { claimedAt: v ? new Date().toISOString() : undefined })} label={r.text} />
-                <span className="row-main static">
-                  <span className="row-text">
-                    <span className="row-title">{r.text}</span>
-                    {task && <span className="row-sub">↳ {task.title}</span>}
-                  </span>
-                </span>
-                <button type="button" className="tool" aria-label={t.delete} onClick={() => void remove('rewards', r.id)}><IconTrash /></button>
-              </div>
-            );
-          })}
+          {joyPage.shown.map(joyRow)}
+          {more('joys', joyPage.hidden, joys.current.length)}
+          {joys.earlier.length > 0 && (
+            <button type="button" className="lists-more lists-earlier" aria-expanded={Boolean(showAll.earlierOpen)} onClick={() => toggle('earlierOpen')}>
+              <IconChevron className={showAll.earlierOpen ? 'open' : undefined} />
+              {t.joysEarlier(joys.earlier.length)}
+            </button>
+          )}
+          {showAll.earlierOpen && earlierPage.shown.map(joyRow)}
+          {showAll.earlierOpen && more('earlier', earlierPage.hidden, joys.earlier.length)}
           <QuickAdd placeholder={t.rewardPlaceholder} label={t.add} onAdd={(text) => void create<Reward>('rewards', { text })} />
         </Card>
       </main>

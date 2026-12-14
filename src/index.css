@@ -500,3 +500,9 @@ h1, h2 { margin: 0; }
 .pin-sheet .pin-key { width: 64px; height: 64px; font-size: 1.5rem; }
 .pin-sheet .pin-title { margin-top: 0; }
 .pin-sheet .pin-error { margin: 6px 0; }
+
+/* Lists, round 1 */
+.lists-more { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--accent-dark); font-weight: 600; font-size: 0.9rem; text-align: left; }
+.lists-earlier { color: var(--muted); }
+.lists-earlier svg { transition: transform 0.15s; }
+.lists-earlier svg.open { transform: rotate(90deg); }
