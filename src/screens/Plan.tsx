@@ -22,12 +22,23 @@ import { useTick } from '../ui/data';
 import { Badge, IconCalendar, IconCheck, IconLeft, IconPlus, IconRight } from '../ui/icons';
 import { Card, Check, Segmented, Sheet } from '../ui/parts';
 import { TaskRow } from '../ui/TaskRow';
-import { chosenIds, doneOn, FIRST_ROWS, followToday, isEvening, newestFirst, steakChoices, TAKE_AT_MOST, toggleTake, toInbox } from '../domain/day';
+import { byId, chosenIds, doneOn, FIRST_ROWS, followToday, isEvening, newestFirst, slotsForMoved, steakChoices, TAKE_AT_MOST, toggleTake, toInbox, type SlotField } from '../domain/day';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
 type Slot = 'main' | 'frog' | 'steak';
 const slotField = { main: 'mainTaskId', frog: 'frogId', steak: 'mainSteakId' } as const;
+
+// Tasks moved to a day fill that day's empty frog and steak slots, the way
+// saving one task does. Worked out before the move, written after it.
+function slotFills(tasks: Task[], day: ISODate, data: AllData) {
+  const plan = data.dayPlans.find((p) => p.date === day && alive(p));
+  return slotsForMoved(tasks, day, plan, byId(data.tasks));
+}
+
+async function fillSlots(day: ISODate, fills: ReturnType<typeof slotFills>) {
+  for (const field of Object.keys(fills) as SlotField[]) await setHighlight(day, field, fills[field]);
+}
 
 export function Plan({ data }: { data: AllData }) {
   const { t, fmt, lang } = useI18n();
@@ -97,6 +108,11 @@ export function Plan({ data }: { data: AllData }) {
 
   const open = (task: Task) => setDraft({ task });
   const newTask = (fields: TaskDraft = {}) => setDraft({ date: day, ...fields });
+  const moveToToday = async (tasks: Task[]) => {
+    const fills = slotFills(tasks, realToday, data);
+    await moveTasks(tasks, realToday);
+    await fillSlots(realToday, fills);
+  };
 
   const slots: { slot: Slot; task?: Task; choose: string; label: string }[] = [
     { slot: 'main', task: hl.main, choose: t.chooseMain, label: t.mainOfDay },
@@ -162,7 +178,7 @@ export function Plan({ data }: { data: AllData }) {
           <div className="banner">
             <span>{t.leftBehind(behind.length)}</span>
             {behind.length <= TAKE_AT_MOST ? (
-              <button type="button" className="pill tall" onClick={() => void moveTasks(behind, realToday)}>
+              <button type="button" className="pill tall" onClick={() => void moveToToday(behind)}>
                 {t.moveHere}
               </button>
             ) : (
@@ -240,7 +256,7 @@ export function Plan({ data }: { data: AllData }) {
         )}
       </main>
 
-      <FreshStart open={sorting && behind.length > 0} behind={behind} today={realToday} onClose={() => setSorting(false)} />
+      <FreshStart open={sorting && behind.length > 0} behind={behind} today={realToday} data={data} onClose={() => setSorting(false)} />
       <TaskEditor draft={draft} data={data} onClose={() => setDraft(null)} />
       <Picker
         slot={picking}
@@ -302,7 +318,7 @@ function EveningCard({ day, saved, done }: { day: ISODate; saved: MemoirEntry[];
 
 // The fresh start: tasks left behind on earlier days, newest first. Take up
 // to three for today; the rest wait in the inbox without a date.
-function FreshStart({ open, behind, today, onClose }: { open: boolean; behind: Task[]; today: ISODate; onClose: () => void }) {
+function FreshStart({ open, behind, today, data, onClose }: { open: boolean; behind: Task[]; today: ISODate; data: AllData; onClose: () => void }) {
   const { t, fmt } = useI18n();
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [all, setAll] = useState(false);
@@ -319,9 +335,11 @@ function FreshStart({ open, behind, today, onClose }: { open: boolean; behind: T
     const stamp = new Date().toISOString();
     const taken = list.filter((x) => picked.has(x.id));
     const rest = sendRest ? list.filter((x) => !picked.has(x.id)) : [];
+    const fills = slotFills(taken, today, data);
     // Their days are cleared, so keep a copy first: it can be restored in More.
     if (rest.length > 0) await takeSnapshot('before-fresh-start');
     await db.tasks.bulkPut([...moveToDay(taken, today, stamp), ...toInbox(rest, stamp)]);
+    await fillSlots(today, fills);
     close();
   }
 

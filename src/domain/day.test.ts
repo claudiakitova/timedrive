@@ -7,6 +7,7 @@ import {
   isEvening,
   newestFirst,
   slotIsEmpty,
+  slotsForMoved,
   slotsToFill,
   steakChoices,
   toggleTake,
@@ -79,6 +80,23 @@ describe('slots that fill themselves', () => {
     expect(slotsToFill({ ...frog, doneAt: T0 }, undefined, map)).toEqual([]);
     expect(slotsToFill(frog, plan({ mainTaskId: 'frog' }), map)).toEqual([]);
     expect(slotsToFill(frog, undefined, map, true)).toEqual([]);
+  });
+
+  // Left-behind tasks moved to today, by "Move to today" or the fresh start.
+  const old = (fields: Partial<Task>) => task({ date: '2026-11-28', ...fields });
+  it('several tasks moved to a day fill its empty frog and steak slots, the first of each', () => {
+    const moved = [old({ id: 'plain' }), old({ id: 'frog1', tag: 'frog' }), old({ id: 'steak1', tag: 'steak' }), old({ id: 'frog2', tag: 'frog' })];
+    expect(slotsForMoved(moved, '2026-12-01', undefined, byId(moved))).toEqual({ frogId: 'frog1', mainSteakId: 'steak1' });
+  });
+  it('moved tasks never replace a choice, and fill only what is empty', () => {
+    const moved = [old({ id: 'frog1', tag: 'frog' }), old({ id: 'steak1', tag: 'steak' })];
+    const all = byId([...moved, other]);
+    expect(slotsForMoved(moved, '2026-12-01', plan({ frogId: 'other' }), all)).toEqual({ mainSteakId: 'steak1' });
+    expect(slotsForMoved(moved, '2026-12-01', plan({ frogId: 'gone' }), all)).toEqual({ frogId: 'frog1', mainSteakId: 'steak1' });
+  });
+  it('moved tasks with no frog or steak among them fill nothing', () => {
+    const moved = [old({ id: 'plain' }), old({ id: 'done', tag: 'frog', doneAt: T0 })];
+    expect(slotsForMoved(moved, '2026-12-01', undefined, byId(moved))).toEqual({});
   });
 });
 
