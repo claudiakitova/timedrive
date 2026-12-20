@@ -92,6 +92,8 @@ type Check = (v: unknown) => boolean;
 const text: Check = (v) => typeof v === 'string';
 const ref: Check = (v) => typeof v === 'string' && v.length > 0;
 const num: Check = (v) => typeof v === 'number' && Number.isFinite(v);
+// Whole minutes, none or more: a task can't last 1.5 minutes or minus ten.
+const minutes: Check = (v) => Number.isInteger(v) && (v as number) >= 0;
 const bool: Check = (v) => typeof v === 'boolean';
 const oneOf = (...ok: string[]): Check => (v) => typeof v === 'string' && ok.includes(v);
 
@@ -123,9 +125,11 @@ export const isDay: Check = (v) => typeof v === 'string' && v.length === 10 && d
 const isTime: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 // A full ISO timestamp, as toISOString writes it (seconds, fraction and zone
 // optional). Merging compares these as text, so they must start with the
-// date; and every one of them is something Date can read.
+// date; and every one of them is something Date can read. No clock writes a
+// year before 1970, so an earlier one is a slip in a hand-made file (a frog
+// made in the year 1 would have waited 739,962 days).
 const STAMP = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?$/;
-const isStamp: Check = (v) => typeof v === 'string' && STAMP.test(v) && dayAt0(v);
+const isStamp: Check = (v) => typeof v === 'string' && v >= '1970' && STAMP.test(v) && dayAt0(v);
 const weekdays: Check = (v) => Array.isArray(v) && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 6);
 
 // field: [check, required]
@@ -140,7 +144,7 @@ const SHAPES: Record<TableName, Shape> = {
     tag: [oneOf('frog', 'steak'), false],
     date: [isDay, false],
     time: [isTime, false],
-    durationMin: [num, false],
+    durationMin: [minutes, false],
     deadline: [isDay, false],
     elephantId: [ref, false],
     order: [num, false],
@@ -168,6 +172,19 @@ const FIELDS = Object.fromEntries(
   }),
 ) as Record<TableName, Fields>;
 
+// Two kinds of record are found by an id made from their own fields: a day
+// plan's id is its day, and a daily check's id is its item and day. One with
+// any other id would show on its day but could not be changed, because the
+// app looks it up by the id it expects. So it counts as damaged.
+const KEYED: Partial<Record<TableName, (r: Record<string, unknown>) => boolean>> = {
+  dayPlans: (r) => r.id === r.date,
+  dailyChecks: (r) => {
+    const id = r.id as string;
+    const item = r.dailyItemId as string;
+    return id.length === item.length + 11 && id.charCodeAt(item.length) === 95 && id.startsWith(item) && id.endsWith(r.date as string);
+  },
+};
+
 // The first field of a record that is wrong, or undefined when it is good.
 // A missing optional field is fine (null counts as missing); fields this
 // version does not know are left alone.
@@ -191,6 +208,8 @@ function inspect(table: TableName, row: unknown): string | typeof NULL_SEEN | un
       return names[i];
     }
   }
+  const keyed = KEYED[table];
+  if (keyed && !keyed(r)) return 'id';
   return nullSeen ? NULL_SEEN : undefined;
 }
 

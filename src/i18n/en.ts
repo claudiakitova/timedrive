@@ -163,6 +163,7 @@ export const en = {
   language: 'Language',
   backup: 'Backup',
   exportData: 'Export all data',
+  exportFailed: 'Could not save the file. Try again.',
   screenFailed: 'This screen ran into something it can\'t show. Your data is still on this device. Save a copy below, then open More to restore an earlier copy if needed.',
   exportHint: 'Saves a file you can keep in Files, iCloud Drive or email to yourself.',
   importData: 'Import from a file',

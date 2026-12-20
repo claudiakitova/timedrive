@@ -70,6 +70,16 @@ describe('damaged records', () => {
     ['a record that is a list', 'memoir', [1, 2], 'record'],
     ['a record that is null', 'memoir', null, 'record'],
     ['a deletedAt that is a number', 'memoir', { ...base, id: 'm', date: '2026-12-01', text: 'x', deletedAt: 1 }, 'deletedAt'],
+    // The small ones from the same check, closed on Dec 20, 2026.
+    ['a duration of a minute and a half', 'tasks', { ...base, id: 't', title: 'x', kind: 'rigid', time: '09:00', durationMin: 1.5 }, 'durationMin'],
+    ['a duration below zero', 'tasks', { ...base, id: 't', title: 'x', kind: 'rigid', time: '09:00', durationMin: -10 }, 'durationMin'],
+    ['a frog made in the year 1', 'tasks', { ...base, id: 'f', createdAt: '0001-01-01T00:00:00.000Z', title: 'frog', kind: 'flexible', tag: 'frog' }, 'createdAt'],
+    ['a task changed in 1969', 'tasks', { ...base, id: 't', updatedAt: '1969-12-31T23:59:59.000Z', title: 'x', kind: 'flexible' }, 'updatedAt'],
+    ['a day plan whose id is not its day', 'dayPlans', { ...base, id: 'plan-1', date: '2026-12-01', frogId: 'a' }, 'id'],
+    ['a day plan filed under another day', 'dayPlans', { ...base, id: '2026-12-02', date: '2026-12-01' }, 'id'],
+    ['a daily check whose id is not its item and day', 'dailyChecks', { ...base, id: 'c1', dailyItemId: 'd', date: '2026-12-01' }, 'id'],
+    ['a daily check filed under another day', 'dailyChecks', { ...base, id: 'd_2026-12-02', dailyItemId: 'd', date: '2026-12-01' }, 'id'],
+    ['a daily check filed under another item', 'dailyChecks', { ...base, id: 'e_2026-12-01', dailyItemId: 'd', date: '2026-12-01' }, 'id'],
   ] as const)('skips %s', (_name, table, row, field) => {
     expect(badField(table, row)).toBe(field);
     const good = { ...base, id: 'good', title: 'kept', kind: 'flexible' };
@@ -87,7 +97,10 @@ describe('damaged records', () => {
       ],
       elephants: [{ ...base, id: 'e', title: 'x', status: 'dropped', why: 'y', targetDate: '2027-01-01' }],
       dailyItems: [{ ...base, id: 'd', title: 'x', weekdays: [], active: false, order: 0 }],
-      dailyChecks: [{ ...base, id: 'd_2026-12-01', dailyItemId: 'd', date: '2026-12-01' }],
+      dailyChecks: [
+        { ...base, id: 'd_2026-12-01', dailyItemId: 'd', date: '2026-12-01' },
+        { ...base, id: 'my_item_2026-12-01', dailyItemId: 'my_item', date: '2026-12-01' },
+      ],
       dayPlans: [{ ...base, id: '2026-12-01', date: '2026-12-01', frogId: 'a' }],
       memoir: [{ ...base, id: 'm', date: '2026-12-01', text: '' }],
       rewards: [{ ...base, id: 'r', text: 'cake', afterTaskId: 'a', claimedAt: T }],
@@ -115,11 +128,17 @@ describe('damaged records', () => {
   });
 
   it('knows timestamps every Date can read', () => {
-    const ok = [T, '2026-12-01T09:00', '2026-12-01T09:00:05+03:00', '2026-12-01T23:59:59.123456Z'];
-    const bad = ['2026-12-01', '2026-12-01T24:00:00Z', '2026-02-30T09:00:00Z', '2026-12-01T09:00garbage', 'Tue Dec 01 2026', '2026-12-01 09:00'];
+    const ok = [T, '2026-12-01T09:00', '2026-12-01T09:00:05+03:00', '2026-12-01T23:59:59.123456Z', '1970-01-01T00:00:00.000Z'];
+    const bad = ['2026-12-01', '2026-12-01T24:00:00Z', '2026-02-30T09:00:00Z', '2026-12-01T09:00garbage', 'Tue Dec 01 2026', '2026-12-01 09:00', '0001-01-01T00:00:00.000Z', '1969-12-31T23:59:59.999Z'];
     for (const v of ok) expect([v, badField('memoir', { ...base, createdAt: v, id: 'm', date: '2026-12-01', text: '' })]).toEqual([v, undefined]);
     for (const v of ok) expect(Number.isNaN(Date.parse(v))).toBe(false);
     for (const v of bad) expect([v, badField('memoir', { ...base, createdAt: v, id: 'm', date: '2026-12-01', text: '' })]).toEqual([v, 'createdAt']);
+  });
+
+  it('takes a duration in whole minutes, from none up', () => {
+    const rigid = (durationMin: unknown) => badField('tasks', { ...base, id: 't', title: 'x', kind: 'rigid', time: '09:00', durationMin });
+    expect([0, 15, 90, 480, 1440].map(rigid)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect([1.5, -1, Infinity, NaN].map(rigid)).toEqual(['durationMin', 'durationMin', 'durationMin', 'durationMin']);
   });
 
   it('knows real days', () => {

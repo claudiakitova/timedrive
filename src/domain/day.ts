@@ -48,6 +48,17 @@ export function slotsToFill(task: Pick<Task, 'id' | 'tag' | 'date' | 'doneAt'>, 
   return elsewhere ? [] : [field];
 }
 
+// The same rule when several tasks land on a day at once (left-behind tasks
+// moved to today): the first frog among them fills an empty frog slot and the
+// first steak an empty steak slot. One task per slot, in the order given.
+export function slotsForMoved(moved: Task[], day: ISODate, plan: DayPlan | undefined, tasks: Map<string, Task>): Partial<Record<SlotField, string>> {
+  const fill: Partial<Record<SlotField, string>> = {};
+  for (const t of moved) {
+    for (const field of slotsToFill({ id: t.id, tag: t.tag, date: day, doneAt: t.doneAt }, plan, tasks)) fill[field] ??= t.id;
+  }
+  return fill;
+}
+
 // The ids shown in the top card, left out of the rigid and flexible lists so
 // each shows once.
 export function chosenIds(hl: { main?: Task; frog?: Task; steak?: Task }): Set<string> {

@@ -72,9 +72,11 @@ export function steakSlotIsEmpty(plan: DayPlan | undefined, tasks: Task[]): bool
   return !tasks.some((t) => t.id === id && alive(t));
 }
 
-// The day plan for a day, if there is one (its id is the date).
+// The day plan for a day, if there is one: found by its date, as Plan, Lists
+// and the task form find it. (Its id is the date too; a plan with any other id
+// is kept out as damaged, see KEYED in backup.ts.)
 export function dayPlanFor(plans: DayPlan[], day: ISODate): DayPlan | undefined {
-  return plans.find((p) => p.id === day && alive(p));
+  return plans.find((p) => p.date === day && alive(p));
 }
 
 // Every steak is done and the goal is still current: time to ask whether it
