@@ -115,7 +115,11 @@ export async function listSnapshots(d = db): Promise<SnapshotInfo[]> {
   return d.transaction('r', d.snapshots, async () => {
     const keys = (await d.snapshots.orderBy(INFO_INDEX).reverse().keys()) as unknown as [string, Snapshot['reason'], number][];
     const ids = await d.snapshots.orderBy(INFO_INDEX).reverse().primaryKeys();
-    return keys.map(([takenAt, reason, records], i) => ({ id: ids[i] as number, takenAt, reason, records }));
+    // Two copies taken in the same millisecond tie on the date, and the index
+    // would then order them by reason. The one made later (higher id) is newer.
+    return keys
+      .map(([takenAt, reason, records], i) => ({ id: ids[i] as number, takenAt, reason, records }))
+      .sort((a, b) => (a.takenAt < b.takenAt ? 1 : a.takenAt > b.takenAt ? -1 : b.id - a.id));
   });
 }
 
