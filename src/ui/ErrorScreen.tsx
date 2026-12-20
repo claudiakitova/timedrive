@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useState, type ReactNode } from 'react';
 import { exportToFile } from '../data/transfer';
 import { useI18n } from '../i18n';
 import { Card } from './parts';
@@ -25,15 +25,20 @@ export class ScreenGuard extends Component<{ children: ReactNode }, { failed: bo
 
 function ScreenFailed() {
   const { t } = useI18n();
+  const [exportFailed, setExportFailed] = useState(false);
+  // Saving can fail too (the database may be what broke). Say so, instead of
+  // leaving a button that does nothing.
+  const save = () => exportToFile().then(() => setExportFailed(false), () => setExportFailed(true));
   return (
     <>
       <TopBar center={<span className="topbar-title">{t.appName}</span>} />
       <main className="screen">
       <Card>
         <p className="prose">{t.screenFailed}</p>
-        <button type="button" className="row link-row" onClick={() => void exportToFile()}>
+        <button type="button" className="row link-row" onClick={() => void save()}>
           <span className="row-title">{t.exportData}</span>
         </button>
+        {exportFailed && <p className="error" role="alert">{t.exportFailed}</p>}
       </Card>
       </main>
     </>

@@ -91,7 +91,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
       <TopBar center={<h1 className="topbar-title">{t.tabs.more}</h1>} />
       <main className="screen">
         <Card title={t.backup} hint={<span className={safe.warn ? 'warn' : undefined} data-testid="safe-glance">{glance}</span>}>
-          <button type="button" className="row link-row" onClick={() => void exportToFile()}>
+          <button type="button" className="row link-row" onClick={() => void exportToFile().catch(() => toast(t.exportFailed))}>
             <span className="row-text">
               <span className="row-title">{t.exportData}</span>
               <span className="row-sub">{lastExport ? t.lastExport(when(lastExport)) : t.exportHint}</span>
