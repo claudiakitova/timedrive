@@ -298,11 +298,11 @@ h1, h2 { margin: 0; }
 @media (prefers-color-scheme: dark) { .link-btn, .link-row .row-title { color: var(--accent); } }
 
 /* ---- Daily task editing ---- */
-.daily-edit { align-items: flex-start; }
-.inline-input { border: 0; background: transparent; padding: 4px 0; width: 100%; }
-.weekdays { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
-.weekdays button { position: relative; min-width: 34px; height: 30px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; text-transform: capitalize; }
-.weekdays button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.daily-row { cursor: pointer; }
+.daily-row > svg { flex: none; color: var(--muted); }
+.daily-days { display: flex; gap: 4px; }
+.daily-days button { flex: 1; min-width: 0; height: 44px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; }
+.daily-days button.on { border: 2px solid var(--accent); color: var(--text); font-weight: 700; }
 
 /* ---- Memoir ---- */
 .memoir-row { align-items: flex-start; }
@@ -507,14 +507,12 @@ h1, h2 { margin: 0; }
 /* ---- Touch targets (round 1): at least 44 px to tap, the look unchanged ---- */
 .check::before,
 .seg button::before,
-.weekdays button::before,
 .bar-btn::before {
   content: '';
   position: absolute;
   inset: -9px;
 }
 .seg button::before { inset: -5px 0; }
-.weekdays button::before { inset: -7px -2px; }
 .bar-btn { position: relative; }
 .icon-btn { height: 44px; }
 

@@ -57,3 +57,26 @@ export function page<T>(rows: T[], showAll: boolean, size = LIST_PAGE): { shown:
   if (showAll || rows.length <= size) return { shown: rows, hidden: 0 };
   return { shown: rows.slice(0, size), hidden: rows.length - size };
 }
+
+// Monday first, as on the Plan screen. 0 = Sunday ... 6 = Saturday.
+export const WEEK = [1, 2, 3, 4, 5, 6, 0];
+
+export type DaysSummary =
+  | { kind: 'every' }
+  | { kind: 'weekdays' }
+  | { kind: 'weekends' }
+  | { kind: 'none' }
+  | { kind: 'days'; days: number[] };
+
+// The one line a daily task's row shows instead of seven buttons:
+// "Every day", "Weekdays", "Weekends", or the days themselves, Monday first.
+export function daysSummary(weekdays: number[]): DaysSummary {
+  const on = new Set(weekdays);
+  const days = WEEK.filter((d) => on.has(d));
+  const is = (want: number[]) => days.length === want.length && want.every((d) => on.has(d));
+  if (days.length === 0) return { kind: 'none' };
+  if (days.length === 7) return { kind: 'every' };
+  if (is([1, 2, 3, 4, 5])) return { kind: 'weekdays' };
+  if (is([6, 0])) return { kind: 'weekends' };
+  return { kind: 'days', days };
+}
