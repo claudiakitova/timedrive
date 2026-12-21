@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { create, setHighlight, update } from '../data/store';
-import { LIST_PAGE, WEEK, daysSummary, joysView, page, taskIndex, type JoyRow } from '../domain/lists';
-import { alive, frogAgeDays, frogs, inbox } from '../domain/plan';
+import { LIST_PAGE, WEEK, daysSummary, inboxView, joysView, page, taskIndex, type JoyRow } from '../domain/lists';
+import { alive, frogAgeDays, frogs } from '../domain/plan';
 import type { AllData, DailyItem, Reward, Task } from '../domain/types';
 import { useI18n } from '../i18n';
 import { IconChevron, IconTrash } from '../ui/icons';
@@ -12,7 +12,7 @@ import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
 export function Lists({ data }: { data: AllData }) {
-  const { t } = useI18n();
+  const { t, fmt } = useI18n();
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const [dailyId, setDailyId] = useState<string | null>(null);
   const day = useToday();
@@ -22,7 +22,7 @@ export function Lists({ data }: { data: AllData }) {
   // Each list walks the tasks once, and only when the data changes.
   const byId = useMemo(() => taskIndex(data.tasks), [data.tasks]);
   const frogList = useMemo(() => frogs(data.tasks), [data.tasks]);
-  const inboxList = useMemo(() => inbox(data.tasks), [data.tasks]);
+  const inboxList = useMemo(() => inboxView(data.tasks), [data.tasks]);
   const dailyItems = useMemo(() => data.dailyItems.filter(alive).sort((a, b) => a.order - b.order), [data.dailyItems]);
   const dailyOpen = dailyItems.find((i) => i.id === dailyId);
   const joys = useMemo(() => joysView(data.rewards, byId, day), [data.rewards, byId, day]);
@@ -96,8 +96,13 @@ export function Lists({ data }: { data: AllData }) {
         </Card>
 
         <Card title={t.inbox} hint={t.inboxHint}>
-          {inboxPage.shown.map((task) => (
-            <TaskRow key={task.id} task={task} onOpen={(x) => setDraft({ task: x })} />
+          {inboxPage.shown.map(({ task, since }) => (
+            <div key={task.id} className="row-wrap lists-inbox">
+              <TaskRow task={task} onOpen={(x) => setDraft({ task: x })} extra={t.inboxSince(fmt(since, t.inboxSinceDate))} />
+              <button type="button" className="lists-today" aria-label={t.inboxToday(task.title)} onClick={() => void update<Task>('tasks', task.id, { date: day })}>
+                <span>{t.eatTodayShort}</span>
+              </button>
+            </div>
           ))}
           {more('inbox', inboxPage.hidden, inboxList.length)}
           <QuickAdd placeholder={t.titlePlaceholder} label={t.add} onAdd={(title) => void create<Task>('tasks', { title, kind: 'flexible' })} />

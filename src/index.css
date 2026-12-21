@@ -554,7 +554,7 @@ a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px
 .lists-earlier { color: var(--muted); }
 .lists-earlier svg { flex: none; transition: transform 0.15s; }
 .lists-earlier svg.open { transform: rotate(90deg); }
-.lists-frog > .row { padding-right: 96px; }
+.lists-frog > .row, .lists-inbox > .row { padding-right: 96px; }
 .lists-today { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 6px; font-size: 0.8rem; font-weight: 600; color: var(--text); }
 .lists-today > span { padding: 4px 10px; border: 1px solid var(--accent); border-radius: 999px; white-space: nowrap; }
 .lists-today:active > span { background: var(--accent); color: #fff; }
