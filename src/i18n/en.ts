@@ -128,6 +128,9 @@ export const en = {
   goalsDropped: 'Dropped',
   goalsDroppedCount: (n: number) => `Dropped (${n})`,
   goalsDroppedHint: 'Open a goal to bring it back.',
+  goalStep: 'Step',
+  goalStepName: 'Step name',
+  goalTomorrow: 'Tomorrow',
 
   frogs: 'Frogs',
   frogsHint: 'Small unpleasant tasks. Eat one first thing in the morning.',

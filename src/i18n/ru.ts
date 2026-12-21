@@ -138,6 +138,9 @@ export const ru: Strings = {
   goalsDropped: 'Отменённые',
   goalsDroppedCount: (n) => `Отменённые (${n})`,
   goalsDroppedHint: 'Откройте цель, чтобы вернуть её.',
+  goalStep: 'Шаг',
+  goalStepName: 'Название шага',
+  goalTomorrow: 'Завтра',
 
   frogs: 'Лягушки',
   frogsHint: 'Мелкие неприятные дела. Съешьте одну с утра.',

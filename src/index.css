@@ -525,7 +525,13 @@ h1, h2 { margin: 0; }
 /* Goals, round 1 */
 .goal-row { cursor: pointer; }
 .goal-next { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 0 14px 8px; margin-top: -4px; }
-.goal-next-text { flex: 1 1 160px; min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.goal-next-text { flex: 1 1 160px; min-width: 0; font-size: 0.9rem; overflow-wrap: break-word; }
+/* Goal and step names break only between words (a word too long for a whole line still breaks, never runs out of the card). */
+.goal-row .row-title, .goal-step .row-title, .goal-next-text { hyphens: manual; word-break: normal; }
+.goal-step-open { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; min-height: 44px; text-align: left; }
+.goal-pair { display: flex; gap: 8px; }
+.goal-pair .wide-btn { flex: 1; min-width: 0; }
+.goal-pair .wide-btn[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
 .goal-next-text.on-today { color: var(--blue); font-weight: 600; }
 .goal-do { flex: none; display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; }
 .goal-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; white-space: normal; text-align: left; }

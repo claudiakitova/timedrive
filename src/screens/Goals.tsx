@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { create, remove, reorder, setHighlight, update } from '../data/store';
-import { today } from '../domain/dates';
-import { dayPlanFor, goalsByStatus, readyToFinish, steakSlotIsEmpty, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
+import { create, reorder, setHighlight, update } from '../data/store';
+import { shiftDays } from '../domain/dates';
+import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, readyToFinish, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
 import { isDone } from '../domain/plan';
-import type { AllData, Elephant, ElephantStatus, Task } from '../domain/types';
+import type { AllData, Elephant, ElephantStatus, ISODate, Task } from '../domain/types';
 import { useI18n } from '../i18n';
-import { useTick, useToday } from '../ui/data';
-import { IconDown, IconPlus, IconTrash, IconUp } from '../ui/icons';
+import { useDelete, useTick, useToday } from '../ui/data';
+import { IconPlus } from '../ui/icons';
 import { Check, Empty, QuickAdd, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
 
@@ -31,7 +31,7 @@ export function Goals({ data }: { data: AllData }) {
       summary={summarize(steaksOfGoal.get(e.id) ?? [], day, dayPlan)}
       withNext={withNext}
       onOpen={() => setOpenId(e.id)}
-      onDoToday={(s) => void doToday(s, data, day)}
+      onDoToday={(s) => void putOn(s, e, day, data, day)}
     />
   );
 
@@ -201,11 +201,15 @@ function NewElephant({ open, onClose, onCreated }: { open: boolean; onClose: () 
   );
 }
 
-// "Do today": put the steak on today, and make it the steak of the day when
-// no steak is chosen for today yet. A chosen one is never replaced.
-async function doToday(steak: Task, data: AllData, day = today()) {
-  if (steak.date !== day) await update<Task>('tasks', steak.id, { date: day });
-  if (steakSlotIsEmpty(dayPlanFor(data.dayPlans, day), data.tasks)) await setHighlight(day, 'mainSteakId', steak.id);
+// "Do today" or "Tomorrow": put the step on that day, and make it that day's
+// steak when no steak is chosen there yet. A chosen one is never replaced.
+// Only steps of a current goal, and only undone ones (see putOnDay).
+async function putOn(step: Task, goal: Elephant, target: ISODate, data: AllData, day: ISODate) {
+  if (!canSchedule(goal) || isDone(step)) return;
+  const { fill, clear } = putOnDay(step, target, day, data.dayPlans, data.tasks);
+  if (step.date !== target) await update<Task>('tasks', step.id, { date: target });
+  for (const d of clear) await setHighlight(d, 'mainSteakId', undefined);
+  if (fill) await setHighlight(target, 'mainSteakId', step.id);
 }
 
 // A text or date field that saves once, when the person is done with it: on
@@ -242,6 +246,9 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
   const tick = useTick();
   const day = useToday();
   const p = summarize(steaks, day);
+  const nextId = steaks.find((s) => !isDone(s))?.id;
+  const [stepId, setStepId] = useState<string | null>(null);
+  const stepIndex = steaks.findIndex((s) => s.id === stepId);
   const titleField = useCommit(elephant.title, (v) => v.trim() && void update<Elephant>('elephants', elephant.id, { title: v.trim() }));
   const whyField = useCommit(elephant.why ?? '', (v) => void update<Elephant>('elephants', elephant.id, { why: v.trim() || undefined }));
   const dateField = useCommit(elephant.targetDate ?? '', (v) => void update<Elephant>('elephants', elephant.id, { targetDate: v || undefined }));
@@ -289,24 +296,19 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
           <h2>{t.steaks}</h2>
           {p.total > 0 && <span className="muted">{t.progress(p.done, p.total)}</span>}
         </header>
-        {steaks.map((s, i) => (
-          <div key={s.id} className={`row${isDone(s) ? ' done' : ''}`}>
+        {steaks.map((s) => (
+          <div key={s.id} className={`row goal-step${isDone(s) ? ' done' : ''}`}>
             <Check checked={isDone(s)} onChange={(v) => void tick(s, v)} label={s.title} />
-            <span className="row-main static">
-              <span className="row-text">
+            <span className="row-text">
+              <button type="button" className="goal-step-open" aria-haspopup="dialog" onClick={() => setStepId(s.id)}>
                 <span className="row-title">{s.title}</span>
                 {s.date && <span className="row-sub">{t.scheduledFor(fmt(s.date, t.dates.short))}</span>}
-                {!isDone(s) && s.date !== day && (
-                  <button type="button" className="pill small start" onClick={() => void doToday(s, data, day)}>
-                    {t.sendToday}
-                  </button>
-                )}
-              </span>
-            </span>
-            <span className="row-tools">
-              <button type="button" className="tool" aria-label={t.moveUp} disabled={i === 0} onClick={() => void reorder(steaks, i, i - 1)}><IconUp /></button>
-              <button type="button" className="tool" aria-label={t.moveDown} disabled={i === steaks.length - 1} onClick={() => void reorder(steaks, i, i + 1)}><IconDown /></button>
-              <button type="button" className="tool" aria-label={t.delete} onClick={() => void remove('tasks', s.id)}><IconTrash /></button>
+              </button>
+              {s.id === nextId && s.date !== day && canSchedule(elephant) && (
+                <button type="button" className="pill small start" aria-label={t.goalDoTodayNamed(s.title)} onClick={() => void putOn(s, elephant, day, data, day)}>
+                  {t.sendToday}
+                </button>
+              )}
             </span>
           </div>
         ))}
@@ -346,6 +348,63 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
           <button type="button" className="wide-btn danger" onClick={() => setConfirm('dropped')}>{t.dropElephant}</button>
         </>
       )}
+
+      <Sheet open={stepIndex >= 0} onClose={() => setStepId(null)} title={t.goalStep}>
+        {stepIndex >= 0 && (
+          <StepSheet
+            key={steaks[stepIndex].id}
+            steps={steaks}
+            index={stepIndex}
+            goal={elephant}
+            data={data}
+            onClose={() => setStepId(null)}
+          />
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+// One step of a goal: its name, which day it goes on, where it sits in the
+// list, and delete. The list itself stays plain (checkbox and the full name),
+// so a step's name always has the whole row to wrap in.
+function StepSheet({ steps, index, goal, data, onClose }: { steps: Task[]; index: number; goal: Elephant; data: AllData; onClose: () => void }) {
+  const { t } = useI18n();
+  const del = useDelete();
+  const day = useToday();
+  const tomorrow = shiftDays(day, 1);
+  const step = steps[index];
+  const name = useCommit(step.title, (v) => v.trim() && void update<Task>('tasks', step.id, { title: v.trim() }));
+  const schedulable = canSchedule(goal) && !isDone(step);
+  return (
+    <>
+      <div className="group">
+        <input className="title-input" defaultValue={step.title} aria-label={t.goalStepName} enterKeyHint="done" {...name} />
+      </div>
+      {schedulable && (
+        <div className="goal-pair">
+          <button type="button" className="wide-btn" aria-pressed={step.date === day} onClick={() => void putOn(step, goal, day, data, day).then(onClose)}>
+            {t.today}
+          </button>
+          <button type="button" className="wide-btn" aria-pressed={step.date === tomorrow} onClick={() => void putOn(step, goal, tomorrow, data, day).then(onClose)}>
+            {t.goalTomorrow}
+          </button>
+        </div>
+      )}
+      <div className="goal-pair">
+        <button type="button" className="wide-btn" disabled={index === 0} onClick={() => void reorder(steps, index, index - 1)}>{t.moveUp}</button>
+        <button type="button" className="wide-btn" disabled={index === steps.length - 1} onClick={() => void reorder(steps, index, index + 1)}>{t.moveDown}</button>
+      </div>
+      <button
+        type="button"
+        className="wide-btn danger"
+        onClick={() => {
+          onClose();
+          void del('tasks', step.id, step.title);
+        }}
+      >
+        {t.delete}
+      </button>
     </>
   );
 }
