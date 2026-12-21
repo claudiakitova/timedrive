@@ -4,6 +4,7 @@
 // day.test.ts.
 
 import { shiftDays, toISODate } from './dates';
+import { canSchedule } from './goals';
 import { alive, isDone } from './plan';
 import type { DayPlan, Elephant, ISODate, Task, Timestamp } from './types';
 
@@ -332,4 +333,19 @@ export function draftFor(raw: string | null, day: ISODate): string {
 
 export function draftRecord(day: ISODate, text: string): string | null {
   return text.trim() ? JSON.stringify({ date: day, text }) : null;
+}
+
+// The steak of the day is chosen from the day's steak-tagged tasks and the
+// next step of each current goal. A step whose goal was reached or dropped
+// (or deleted) is not offered: only a current goal hands the day its steak.
+export function steaksForDay(onDay: Task[], fromGoals: Task[], goals: Map<string, Elephant>): Task[] {
+  const seen = new Set<string>();
+  const out: Task[] = [];
+  for (const t of [...onDay.filter((x) => x.tag === 'steak'), ...fromGoals]) {
+    if (seen.has(t.id)) continue;
+    if (t.elephantId && !canSchedule(goals.get(t.elephantId))) continue;
+    seen.add(t.id);
+    out.push(t);
+  }
+  return out;
 }

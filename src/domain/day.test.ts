@@ -24,6 +24,7 @@ import {
   slotsForMoved,
   slotsToFill,
   steakChoices,
+  steaksForDay,
   toggleTake,
   toInbox,
 } from './day';
@@ -385,5 +386,26 @@ describe('the unsaved evening line', () => {
     expect(draftRecord('2026-12-20', '  ')).toBeNull();
     expect(draftFor('{not json', '2026-12-20')).toBe('');
     expect(draftFor(null, '2026-12-20')).toBe('');
+  });
+});
+
+describe('the steak chooser', () => {
+  it('leaves out steps of a reached, dropped or deleted goal, even when dated today', () => {
+    const live = elephant({});
+    const reached = elephant({ status: 'done' });
+    const dropped = elephant({ status: 'dropped' });
+    const gone = elephant({ deletedAt: T0 });
+    const day = '2026-12-21';
+    const onDay = [
+      task({ id: 'loose', tag: 'steak', date: day }),
+      task({ id: 'ok', tag: 'steak', date: day, elephantId: live.id }),
+      task({ id: 'r', tag: 'steak', date: day, elephantId: reached.id }),
+      task({ id: 'd', tag: 'steak', date: day, elephantId: dropped.id }),
+      task({ id: 'g', tag: 'steak', date: day, elephantId: gone.id }),
+      task({ id: 'plain', date: day }),
+    ];
+    const next = task({ id: 'next', tag: 'steak', elephantId: live.id });
+    const goals = new Map([live, reached, dropped, gone].map((e) => [e.id, e]));
+    expect(steaksForDay(onDay, [onDay[1], next], goals).map((t) => t.id)).toEqual(['loose', 'ok', 'next']);
   });
 });

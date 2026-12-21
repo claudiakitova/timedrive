@@ -20,7 +20,7 @@ import { useDelete, useTick, useToast } from '../ui/data';
 import { Badge, IconCalendar, IconCheck, IconLeft, IconPlus, IconRight } from '../ui/icons';
 import { Card, Check, Segmented, Sheet } from '../ui/parts';
 import { TagMark, TaskRow } from '../ui/TaskRow';
-import { byId, chooseSlot, chosenIds, closeTheDay, doneOn, FIRST_ROWS, draftFor, draftRecord, EVENING_DRAFT_KEY, eveningDayOf, followToday, mainChoices, newestFirst, planMoves, plansByDate, steakChoices, TAKE_AT_MOST, toggleTake, whereTheyWait } from '../domain/day';
+import { byId, chooseSlot, chosenIds, closeTheDay, doneOn, FIRST_ROWS, draftFor, draftRecord, EVENING_DRAFT_KEY, eveningDayOf, followToday, mainChoices, newestFirst, planMoves, plansByDate, steakChoices, steaksForDay, TAKE_AT_MOST, toggleTake, whereTheyWait } from '../domain/day';
 import { undoMove, writeMove, writeSlots } from './moves';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
@@ -566,11 +566,11 @@ function PickerBody({ slot, day, data, current, onClose, onEdit }: PickerProps &
     const onDay = [...rigid, ...flexible].filter((x) => !isDone(x));
     if (slot === 'main') return [...onDay, ...inbox(data.tasks)].map((task) => ({ task, note: undefined as string | undefined }));
     if (slot === 'frog') return frogs(data.tasks).map((task) => ({ task, note: t.waiting(frogAgeDays(task, day)) }));
-    const goalTitle = new Map(data.elephants.map((e) => [e.id, e.title]));
-    const seen = new Set<string>();
-    return [...onDay.filter((x) => x.tag === 'steak'), ...steakChoices(data.elephants, data.tasks)]
-      .filter((x) => !seen.has(x.id) && seen.add(x.id))
-      .map((task) => ({ task, note: task.elephantId ? goalTitle.get(task.elephantId) : undefined }));
+    const goals = new Map(data.elephants.map((e) => [e.id, e]));
+    return steaksForDay(onDay, steakChoices(data.elephants, data.tasks), goals).map((task) => ({
+      task,
+      note: task.elephantId ? goals.get(task.elephantId)?.title : undefined,
+    }));
   }, [slot, day, data.tasks, data.elephants, t]);
 
   // A flexible task chosen from another day moves here and leaves its old
