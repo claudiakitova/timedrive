@@ -30,6 +30,12 @@ export async function remove(name: TableName, id: string, d = db) {
   await update(name, id, { deletedAt: now() }, d);
 }
 
+// Undo of a delete: the record comes back with a newer updatedAt, so it also
+// wins over the deleted copy on Google Drive and other devices.
+export async function putBack(name: TableName, id: string, d = db) {
+  await update(name, id, { deletedAt: undefined }, d);
+}
+
 export async function setDone(task: Task, done: boolean, d = db) {
   await update<Task>('tasks', task.id, { doneAt: done ? now() : undefined }, d);
 }

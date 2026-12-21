@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { today } from '../domain/dates';
 import type { ISODate } from '../domain/types';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { readAll, setDone } from '../data/store';
+import { putBack, readAll, remove, setDone } from '../data/store';
 import { alive } from '../domain/plan';
-import { emptyData, type AllData, type Task } from '../domain/types';
+import { emptyData, type AllData, type TableName, type Task } from '../domain/types';
 import { db } from '../data/db';
 import { useI18n } from '../i18n';
 
@@ -15,26 +15,58 @@ export function useData(): AllData & { loaded: boolean } {
   return { ...(data ?? emptyData()), loaded: Boolean(data) };
 }
 
-const ToastCtx = createContext<(msg: string) => void>(() => {});
+// A message at the bottom of the screen, optionally with one button (Undo).
+// With a button it stays 8 seconds, long enough to read and reach.
+export interface ToastAction {
+  label: string;
+  run: () => void | Promise<void>;
+}
+type Toast = (msg: string, action?: ToastAction) => void;
+const ToastCtx = createContext<Toast>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; action?: ToastAction } | null>(null);
   const timer = useRef<number | undefined>(undefined);
-  const show = useCallback((m: string) => {
-    setMsg(m);
+  const show = useCallback<Toast>((text, action) => {
+    setMsg({ text, action });
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMsg(null), 3500);
+    timer.current = window.setTimeout(() => setMsg(null), action ? 8000 : 3500);
   }, []);
+  const act = () => {
+    const a = msg?.action;
+    window.clearTimeout(timer.current);
+    setMsg(null);
+    if (a) void a.run();
+  };
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      <div className={`toast${msg ? ' show' : ''}`} role="status" aria-live="polite">{msg}</div>
+      <div className={`toast${msg ? ' show' : ''}${msg?.action ? ' with-action' : ''}`} role="status" aria-live="polite">
+        <span>{msg?.text}</span>
+        {msg?.action && (
+          <button type="button" className="toast-action" onClick={act}>
+            {msg.action.label}
+          </button>
+        )}
+      </div>
     </ToastCtx.Provider>
   );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useToast = () => useContext(ToastCtx);
+
+// Deleting anything a person made: it only sets deletedAt (see store.ts), so
+// Undo just clears it again, here and, through sync, on every other device.
+// eslint-disable-next-line react-refresh/only-export-components
+export function useDelete() {
+  const toast = useToast();
+  const { t } = useI18n();
+  return async (table: TableName, id: string, title?: string) => {
+    await remove(table, id);
+    toast(title ? t.deletedNamed(title) : t.deleted, { label: t.undo, run: () => putBack(table, id) });
+  };
+}
 
 // Ticking a task, plus the reward it unlocks, if any.
 // eslint-disable-next-line react-refresh/only-export-components

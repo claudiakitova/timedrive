@@ -273,6 +273,8 @@ h1, h2 { margin: 0; }
   z-index: 50;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.show.with-action { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; }
+.toast-action { min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 
 .tip { margin: 4px 4px 14px; color: #c8c8cc; font-size: 0.9rem; line-height: 1.45; }
 .tip strong { color: var(--accent); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
