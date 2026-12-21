@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { create, remove, setHighlight, update } from '../data/store';
 import { addMinutes } from '../domain/dates';
-import { byId, slotsToFill } from '../domain/day';
+import { byId, formProblem, slotsToFill } from '../domain/day';
 import { alive, steaksOf } from '../domain/plan';
 import type { AllData, ISODate, Reward, Task, TaskKind, TaskTag } from '../domain/types';
 import { useI18n } from '../i18n';
@@ -43,13 +43,19 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
   const [reward, setReward] = useState(existingReward?.text ?? '');
   const [more, setMore] = useState(Boolean(existing?.notes || existing?.deadline || existingReward || draft.elephantId));
   const [error, setError] = useState('');
+  const [timeError, setTimeError] = useState('');
 
   const elephants = data.elephants.filter((e) => alive(e) && e.status === 'active');
 
   async function save() {
     const name = title.trim();
-    if (!name) {
+    const problem = formProblem({ title, kind, time });
+    if (problem === 'title') {
       setError(t.titleRequired);
+      return;
+    }
+    if (problem === 'time') {
+      setTimeError(t.timeRequired);
       return;
     }
     const rigid = kind === 'rigid';
@@ -170,8 +176,19 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
           <>
             <label className="group-row between">
               <span>{t.start}</span>
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={t.start} />
+              <input
+                type="time"
+                value={time}
+                onChange={(e) => {
+                  setTime(e.target.value);
+                  setTimeError('');
+                }}
+                aria-label={t.start}
+                aria-invalid={Boolean(timeError)}
+                aria-required="true"
+              />
             </label>
+            {timeError && <p className="error" role="alert">{timeError}</p>}
             <label className="group-row between">
               <span>{t.duration}</span>
               <span className="inline">
@@ -180,7 +197,7 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
                     <option key={m} value={m}>{m >= 60 ? `${m / 60} h` : `${m} ${t.minutes}`}</option>
                   ))}
                 </select>
-                <span className="muted">→ {addMinutes(time, duration)}</span>
+                {time && <span className="muted">→ {addMinutes(time, duration)}</span>}
               </span>
             </label>
           </>

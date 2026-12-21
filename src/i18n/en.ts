@@ -89,6 +89,7 @@ export const en = {
   rewardAfter: 'Reward when done',
   rewardPlaceholder: 'Something small to enjoy',
   titleRequired: 'Give the task a name',
+  timeRequired: 'Choose a start time',
   deleteTask: 'Delete task',
   until: 'by',
 

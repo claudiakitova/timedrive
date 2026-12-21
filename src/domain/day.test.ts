@@ -4,6 +4,7 @@ import {
   chosenIds,
   doneOn,
   followToday,
+  formProblem,
   isEvening,
   newestFirst,
   slotIsEmpty,
@@ -197,5 +198,17 @@ describe('steakChoices', () => {
     const list = steakChoices(els, tasks);
     expect(performance.now() - start).toBeLessThan(100);
     expect(list).toHaveLength(60);
+  });
+});
+
+describe('the task form', () => {
+  it('refuses a timed task without a start time, so it can never be saved with time "" and vanish', () => {
+    expect(formProblem({ title: 'Dentist', kind: 'rigid', time: '' })).toBe('time');
+    expect(formProblem({ title: 'Dentist', kind: 'rigid', time: '9' })).toBe('time');
+    expect(formProblem({ title: 'Dentist', kind: 'rigid', time: '09:30' })).toBeUndefined();
+  });
+  it('lets a flexible task go without a time, and asks for a name first', () => {
+    expect(formProblem({ title: 'Call Mom', kind: 'flexible', time: '' })).toBeUndefined();
+    expect(formProblem({ title: '  ', kind: 'rigid', time: '' })).toBe('title');
   });
 });

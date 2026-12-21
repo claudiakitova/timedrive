@@ -127,3 +127,14 @@ export function steakChoices(elephants: Elephant[], tasks: Task[]): Task[] {
     .filter((t): t is Task => Boolean(t));
   return [...fromGoals, ...loose];
 }
+
+// What the task form refuses to save: a task with no name, and a timed task
+// with no start time. A timed task saved with time '' was hidden as damaged
+// on the next read, so it vanished; it must never be written.
+export type FormProblem = 'title' | 'time';
+
+export function formProblem(f: { title: string; kind: Task['kind']; time: string }): FormProblem | undefined {
+  if (!f.title.trim()) return 'title';
+  if (f.kind === 'rigid' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(f.time)) return 'time';
+  return undefined;
+}

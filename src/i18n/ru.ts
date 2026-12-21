@@ -99,6 +99,7 @@ export const ru: Strings = {
   rewardAfter: 'Награда за выполнение',
   rewardPlaceholder: 'Маленькая радость',
   titleRequired: 'Дайте задаче название',
+  timeRequired: 'Выберите время начала',
   deleteTask: 'Удалить задачу',
   until: 'до',
 
