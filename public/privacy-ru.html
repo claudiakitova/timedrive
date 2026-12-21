@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Конфиденциальность · таймдрайв</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root { color-scheme: light dark; --text: #1d1d1f; --muted: #6e6e73; --bg: #fff; --accent: #c95f0c; }
+  @media (prefers-color-scheme: dark) { :root { --text: #f0f0f2; --muted: #a1a1a6; --bg: #1c1c1e; --accent: #f07c1e; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 28px 0 6px; }
+  p, li { margin: 0 0 10px; }
+  .muted { color: var(--muted); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Конфиденциальность</h1>
+  <p class="muted">таймдрайв · обновлено 21 декабря 2026 г. · <a href="privacy.html" lang="en">In English</a></p>
+
+  <p>таймдрайв (timedrive) работает в браузере: это бесплатный ежедневник с открытым исходным кодом. Здесь написано, что происходит с тем, что вы в нём записываете.</p>
+
+  <h2>Что остаётся на устройстве</h2>
+  <p>Задачи, цели, списки и мемуары хранятся в хранилище браузера на вашем устройстве. Нет ни учётной записи, ни моего сервера. В приложении нет аналитики, рекламы и слежки.</p>
+
+  <h2>Если войти через Google</h2>
+  <p>Входить не обязательно. Вход нужен только для того, чтобы хранить копию ежедневника на вашем Google Диске и пользоваться им на нескольких устройствах.</p>
+  <ul>
+    <li>Приложение просит одно разрешение, <code>drive.file</code>. Оно позволяет создать и обновлять единственный файл, который приложение делает само, «timedrive data.json». Другие файлы на Диске приложение не видит, не читает и не меняет.</li>
+    <li>Ещё приложение читает адрес электронной почты вашего аккаунта Google, чтобы показать, под каким аккаунтом выполнен вход.</li>
+    <li>Браузер обменивается данными с Google напрямую. Данные не отправляются ни мне, ни кому-то ещё, и у меня нет способа их увидеть.</li>
+    <li>Ключ входа хранится в браузере и действует около часа.</li>
+  </ul>
+  <p>Использование и передача приложением данных, полученных через API Google, соответствуют <a href="https://developers.google.com/terms/api-services-user-data-policy">правилам Google API Services User Data Policy</a>, включая требования Limited Use.</p>
+
+  <h2>Как удалить данные</h2>
+  <p>Когда вы удаляете в приложении задачу, цель или запись, она не стирается, а помечается как удалённая: так её можно вернуть в разделе «Ещё», «Недавно удалённое», в течение 60 дней, а удаление доходит до других ваших устройств. В копиях она остаётся и уходит вместе с остальными данными способами, описанными ниже.</p>
+  <p>Чтобы убрать копию с Google Диска, выйдите из аккаунта в разделе «Ещё» и удалите файл «timedrive data.json» с Диска. Чтобы закрыть приложению доступ, откройте <a href="https://myaccount.google.com/permissions">страницу сторонних приложений в аккаунте Google</a> и удалите timedrive. Чтобы стереть данные на устройстве, очистите данные сайта в настройках браузера или удалите приложение с экрана «Домой».</p>
+
+  <h2>Связь</h2>
+  <p>Вопросы: <a href="mailto:nubifere@gmail.com">nubifere@gmail.com</a>. Исходный код: <a href="https://github.com/claudiakitova/timedrive">github.com/claudiakitova/timedrive</a>.</p>
+</main>
+</body>
+</html>
