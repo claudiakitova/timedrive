@@ -556,6 +556,19 @@ a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px
 @media (prefers-color-scheme: dark) { .plan-fresh-go { background: #121214; } }
 .hl.choose.plan-hl-quiet { color: var(--muted); }
 .hl.choose.plan-hl-quiet .row-title { font-weight: 400; }
+.plan-close { border-top: 1px solid var(--line); }
+.plan-close-head { margin: 0; padding: 10px 14px 6px; font-size: 0.95rem; }
+.plan-close-row { padding: 8px 14px 10px; border-top: 1px solid var(--line); }
+.plan-close-title { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-close-passed { color: var(--muted); font-size: 0.85rem; }
+.plan-close-actions, .plan-close-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.plan-close-actions button, .plan-close-choices button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--text); font-size: 0.9rem; font-weight: 600; }
+.plan-close-choices button { max-width: 100%; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.plan-close-choices button[aria-pressed='true'] { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+.plan-close-note { margin: 0; padding: 4px 14px 10px; color: var(--muted); }
+.plan-close-main { display: block; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.plan-close-label { font-weight: 600; }
+.plan-evening-more { gap: 8px; }
 .plan-fresh-go .wide-btn { margin-bottom: 0; min-height: 48px; }
 
 /* Lists, round 1 */
