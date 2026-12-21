@@ -23,6 +23,11 @@ it('imports a file without any screen, and says what was left out', async () => 
   expect((await listSnapshots()).map((s) => s.reason)).toEqual(['before-import']);
 });
 
+it('remembers which file a copy before an import was taken for', async () => {
+  await importFromFile(new File([await blob({}).text()], 'from-laptop.json'));
+  expect((await listSnapshots()).map((s) => s.file)).toEqual(['from-laptop.json']);
+});
+
 it('refuses a file that is not a backup, and writes nothing', async () => {
   await expect(importFromFile(new Blob(['hello']))).rejects.toBeInstanceOf(BackupError);
   expect(await listSnapshots()).toEqual([]);

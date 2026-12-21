@@ -6,6 +6,7 @@ import { dailyFor, tasksForDays } from '../domain/plan';
 import { emptyData, type DailyItem, type Task } from '../domain/types';
 import { PlannerDB } from './db';
 import {
+  canRestore,
   create,
   dailySnapshot,
   importBackup,
@@ -140,6 +141,30 @@ describe('store', () => {
     await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
     expect(await dailySnapshot(d)).toBe(true);
     expect(await dailySnapshot(d)).toBe(false);
+  });
+
+  it('never offers to restore a copy of nothing', () => {
+    expect([canRestore({ records: 0 }), canRestore({ records: 1 })]).toEqual([false, true]);
+  });
+
+  it('is not fooled by a copy stamped in the future, and is not stopped by one', async () => {
+    await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
+    // Taken while the clock was a year ahead.
+    await d.snapshots.add({ takenAt: new Date(Date.now() + 365 * 86_400_000).toISOString(), reason: 'daily', records: 1, data: emptyData() });
+    expect(await dailySnapshot(d)).toBe(true);
+    expect(await dailySnapshot(d)).toBe(false);
+    expect(await dailySnapshot(d)).toBe(false);
+    expect(await d.snapshots.count()).toBe(2);
+  });
+
+  it('names the file a copy before an import was taken for, and forgets it with the copy', async () => {
+    await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
+    await importBackup(makeBackup(emptyData(), T), d, 'timedrive-2026-12-01.json');
+    const [s] = await listSnapshots(d);
+    expect([s.reason, s.file]).toEqual(['before-import', 'timedrive-2026-12-01.json']);
+    for (let i = 0; i < KEEP_SNAPSHOTS; i++) await takeSnapshot('daily', d);
+    expect((await listSnapshots(d)).some((x) => x.file)).toBe(false);
+    expect(await d.meta.where('key').startsWith('snapshotFile:').count()).toBe(0);
   });
 
   it(`keeps only the last ${KEEP_SNAPSHOTS} snapshots`, async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getMeta, listSnapshots, putBack, restoreSnapshot } from '../data/store';
+import { canRestore, getMeta, listSnapshots, putBack, restoreSnapshot } from '../data/store';
 import { exportToFile, importFromFile } from '../data/transfer';
 import { BackupError } from '../domain/backup';
 import { today } from '../domain/dates';
@@ -255,10 +255,10 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
               <span className="row-main static">
                 <span className="row-text">
                   <span className="row-title">{when(s.takenAt)}</span>
-                  <span className="row-sub">{t.reason[s.reason] ?? s.reason} · {t.records(s.records)}</span>
+                  <span className="row-sub">{[t.reason[s.reason] ?? s.reason, s.file, t.records(s.records)].filter(Boolean).join(' · ')}</span>
                 </span>
               </span>
-              <button
+              {canRestore(s) && <button
                 type="button"
                 className="pill small"
                 onClick={async () => {
@@ -268,7 +268,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
                 }}
               >
                 {t.restore}
-              </button>
+              </button>}
             </div>
           ))}
           {snapshots.length === 0 && <p className="row placeholder static">{t.noSnapshots}</p>}

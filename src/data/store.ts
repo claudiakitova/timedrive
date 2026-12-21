@@ -96,11 +96,19 @@ export async function putAll(data: AllData, d: PlannerDB = db) {
 
 export const KEEP_SNAPSHOTS = 14;
 
-export async function takeSnapshot(reason: Snapshot['reason'], d = db) {
+const FILE_KEY = 'snapshotFile:';
+
+// file: for a copy taken before an import, the name of the file imported.
+export async function takeSnapshot(reason: Snapshot['reason'], d = db, file?: string) {
   const data = await readRaw(d);
-  await d.snapshots.add({ takenAt: now(), reason, records: countRecords(data), data });
+  const id = await d.snapshots.add({ takenAt: now(), reason, records: countRecords(data), data });
+  if (file) await d.meta.put({ key: FILE_KEY + id, value: file });
   const all = await d.snapshots.orderBy('takenAt').primaryKeys();
-  if (all.length > KEEP_SNAPSHOTS) await d.snapshots.bulkDelete(all.slice(0, all.length - KEEP_SNAPSHOTS));
+  if (all.length > KEEP_SNAPSHOTS) {
+    const gone = all.slice(0, all.length - KEEP_SNAPSHOTS);
+    await d.snapshots.bulkDelete(gone);
+    await d.meta.bulkDelete(gone.map((g) => FILE_KEY + g));
+  }
 }
 
 const INFO_INDEX = '[takenAt+reason+records]';
@@ -108,13 +116,17 @@ const INFO_INDEX = '[takenAt+reason+records]';
 // The copies, newest first: date, reason and size, read from an index so no
 // copy's data is loaded. Restoring one still restores all of its data.
 export async function listSnapshots(d = db): Promise<SnapshotInfo[]> {
-  return d.transaction('r', d.snapshots, async () => {
+  return d.transaction('r', d.snapshots, d.meta, async () => {
     const keys = (await d.snapshots.orderBy(INFO_INDEX).reverse().keys()) as unknown as [string, Snapshot['reason'], number][];
     const ids = await d.snapshots.orderBy(INFO_INDEX).reverse().primaryKeys();
+    const files = new Map((await d.meta.where('key').startsWith(FILE_KEY).toArray()).map((m) => [m.key.slice(FILE_KEY.length), String(m.value)]));
     // Two copies taken in the same millisecond tie on the date, and the index
     // would then order them by reason. The one made later (higher id) is newer.
     return keys
-      .map(([takenAt, reason, records], i) => ({ id: ids[i] as number, takenAt, reason, records }))
+      .map(([takenAt, reason, records], i) => {
+        const file = files.get(String(ids[i]));
+        return { id: ids[i] as number, takenAt, reason, records, ...(file ? { file } : {}) };
+      })
       .sort((a, b) => (a.takenAt < b.takenAt ? 1 : a.takenAt > b.takenAt ? -1 : b.id - a.id));
   });
 }
@@ -127,11 +139,17 @@ export async function syncSnapshot(d = db) {
   if (!recent) await takeSnapshot('before-sync', d);
 }
 
-// One snapshot a day, taken the first time the app opens that day.
+// One snapshot a day, taken the first time the app opens that day. It looks
+// for any copy dated today, not at the newest copy: a copy stamped in the
+// future (the clock was wrong once) would otherwise never match today, and
+// every opening would take another copy and push a real day's copy out.
+// A future copy does not stop today's either, or a clock set a year ahead
+// once would stop daily copies for a year.
 export async function dailySnapshot(d = db) {
-  const last = await d.snapshots.orderBy('takenAt').lastKey();
-  const todayStr = new Date().toDateString();
-  if (typeof last === 'string' && new Date(last).toDateString() === todayStr) return false;
+  const n = new Date();
+  const from = new Date(n.getFullYear(), n.getMonth(), n.getDate()).toISOString();
+  const to = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).toISOString();
+  if ((await d.snapshots.where('takenAt').between(from, to, true, false).count()) > 0) return false;
   const counts = await Promise.all(TABLES.map((t) => d[t].count()));
   if (counts.every((n) => n === 0)) return false; // nothing to keep yet
   await takeSnapshot('daily', d);
@@ -159,6 +177,10 @@ export function restoredData(copy: AllData, current: AllData, at: string): AllDa
   return out;
 }
 
+// A copy of nothing is never offered for restoring: it would only empty
+// the planner (with Google Drive on, everywhere).
+export const canRestore = (s: Pick<SnapshotInfo, 'records'>) => s.records > 0;
+
 export async function restoreSnapshot(id: number, d = db) {
   const snap = await d.snapshots.get(id);
   if (!snap) throw new Error('Snapshot not found');
@@ -171,8 +193,8 @@ export async function restoreSnapshot(id: number, d = db) {
 // The file must come from parseBackup, which has already left out damaged
 // records. Only good records on both sides are merged, so nothing damaged is
 // written anywhere.
-export async function importBackup(file: BackupFile, d = db) {
-  await takeSnapshot('before-import', d);
+export async function importBackup(file: BackupFile, d = db, fileName?: string) {
+  await takeSnapshot('before-import', d, fileName);
   const local = await readAll(d);
   const result = merge(local, file.data);
   await putAll(result.data, d);

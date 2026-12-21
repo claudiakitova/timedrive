@@ -72,6 +72,6 @@ export interface ImportOutcome {
 // BackupError when the file is refused whole (not JSON, not ours, too new).
 export async function importFromFile(file: Blob): Promise<ImportOutcome> {
   const parsed = parseBackup(await file.text());
-  const r = await importBackup(parsed);
+  const r = await importBackup(parsed, undefined, file instanceof File ? file.name : undefined);
   return { added: r.added, updated: r.updated, skipped: parsed.skipped };
 }
