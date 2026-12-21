@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create, reorder, setHighlight, update } from '../data/store';
 import { shiftDays } from '../domain/dates';
-import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, readyToFinish, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
+import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, readyToFinish, slotsToClear, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
 import { isDone } from '../domain/plan';
 import type { AllData, Elephant, ElephantStatus, ISODate, Task } from '../domain/types';
 import { useI18n } from '../i18n';
@@ -258,8 +258,12 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
   // is done.
   const [confirm, setConfirm] = useState<'done' | 'dropped' | null>(null);
   const finish = readyToFinish(elephant, steaks);
+  // A goal that stops being current gives back the steak slots its undone
+  // steps hold from today on, so no day asks to eat a step of a goal that
+  // is over.
   const setStatus = async (status: ElephantStatus) => {
     await update<Elephant>('elephants', elephant.id, { status });
+    if (status !== 'active') for (const d of slotsToClear(steaks, data.dayPlans, day)) await setHighlight(d, 'mainSteakId', undefined);
     onClose();
   };
 

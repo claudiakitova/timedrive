@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, readyToFinish, steakSlotIsEmpty, steaksByElephant, summarize } from './goals';
+import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, readyToFinish, slotsToClear, steakSlotIsEmpty, steaksByElephant, summarize } from './goals';
 import { progress, steaksOf } from './plan';
 import type { DayPlan, Elephant, Task } from './types';
 
@@ -188,5 +188,24 @@ describe('putOnDay', () => {
 
   it('leaves the target day alone when the step already is its steak', () => {
     expect(putOnDay(step, DAY, DAY, [on(DAY, 'step')], tasks)).toEqual({ fill: false, clear: [] });
+  });
+});
+
+describe('slotsToClear', () => {
+  const at = (date: string, mainSteakId?: string, deletedAt?: string) => plan({ id: date, date, mainSteakId, deletedAt });
+  it('frees today\'s and later steak slots held by the goal\'s undone steps', () => {
+    const steps = [task({ id: 'a', elephantId: 'e' }), task({ id: 'b', elephantId: 'e' }), task({ id: 'eaten', elephantId: 'e', doneAt: T0 })];
+    const plans = [
+      at('2026-12-10', 'a'), // a past day keeps what it was
+      at(DAY, 'a'),
+      at('2026-12-15', 'b'),
+      at('2026-12-16', 'someone-else'),
+      at('2026-12-17', 'eaten'), // eaten stays eaten
+      at('2026-12-18', 'b', T0), // a deleted plan is not touched
+    ];
+    expect(slotsToClear(steps, plans, DAY)).toEqual([DAY, '2026-12-15']);
+  });
+  it('finds nothing for a goal whose steps are all done', () => {
+    expect(slotsToClear([task({ id: 'x', doneAt: T0 })], [at(DAY, 'x')], DAY)).toEqual([]);
   });
 });
