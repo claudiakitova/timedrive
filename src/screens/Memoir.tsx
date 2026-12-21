@@ -46,8 +46,10 @@ export function Memoir({ data }: { data: AllData }) {
         }
       />
       <main className="screen">
+        <section className="card evening" aria-labelledby="memoir-q">
+        <h2 className="evening-q" id="memoir-q">{t.memoirPrompt}</h2>
         <form
-          className="card quick-add boxed"
+          className="quick-add"
           onSubmit={(e) => {
             e.preventDefault();
             const input = e.currentTarget.elements.namedItem('text') as HTMLInputElement;
@@ -56,9 +58,10 @@ export function Memoir({ data }: { data: AllData }) {
             input.value = '';
           }}
         >
-          <input name="text" placeholder={t.memoirPlaceholder} aria-label={t.memoirPlaceholder} />
+          <input name="text" placeholder={t.memoirPlaceholder} aria-labelledby="memoir-q" enterKeyHint="done" />
           <button type="submit" className="link-btn">{t.add}</button>
         </form>
+        </section>
 
         {visible.shown.map((g, gi) => (
           <section key={g.key} className="card">
