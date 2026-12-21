@@ -263,7 +263,9 @@ function ElephantDetail({ elephant, steaks, data, fresh, onClose }: { elephant: 
   const tick = useTick();
   const day = useToday();
   const p = summarize(steaks, day);
-  const nextId = steaks.find((s) => !isDone(s))?.id;
+  // "Do today" sits on the next step only, and not at all once some step of
+  // this goal is already on today (the same rule as the goal's row).
+  const nextId = p.next.kind === 'next' ? p.next.steak.id : undefined;
   const [stepId, setStepId] = useState<string | null>(null);
   const stepIndex = steaks.findIndex((s) => s.id === stepId);
 
