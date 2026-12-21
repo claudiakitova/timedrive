@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { create, remove, update } from '../data/store';
+import { create, update } from '../data/store';
 import { today, weekOf } from '../domain/dates';
 import { MEMOIR_PAGE, memoirPage } from '../domain/memoir';
 import { groupMemoir, type MemoirGrouping } from '../domain/plan';
 import type { AllData, MemoirEntry } from '../domain/types';
 import { useI18n } from '../i18n';
 import { IconPlus } from '../ui/icons';
+import { useDelete } from '../ui/data';
 import { Empty, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
 
@@ -91,6 +92,7 @@ export function Memoir({ data }: { data: AllData }) {
 
 function EntryForm({ entry, onClose }: { entry?: MemoirEntry; onClose: () => void }) {
   const { t } = useI18n();
+  const del = useDelete();
   const [date, setDate] = useState(entry?.date ?? today());
   const [text, setText] = useState(entry?.text ?? '');
   async function save() {
@@ -121,8 +123,8 @@ function EntryForm({ entry, onClose }: { entry?: MemoirEntry; onClose: () => voi
           type="button"
           className="wide-btn danger"
           onClick={() => {
-            void remove('memoir', entry.id);
             onClose();
+            void del('memoir', entry.id, entry.text);
           }}
         >
           {t.delete}
