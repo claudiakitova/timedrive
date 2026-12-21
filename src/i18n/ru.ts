@@ -142,6 +142,8 @@ export const ru: Strings = {
   goalStepName: 'Название шага',
   goalTomorrow: 'Завтра',
   goalFirstStep: 'Какой самый первый шаг? Такой, чтобы сделать сегодня или завтра.',
+  goalReachedOn: (d) => `Достигнута ${d}`,
+  goalReachedDate: 'd MMMM yyyy',
 
   frogs: 'Лягушки',
   frogsHint: 'Мелкие неприятные дела. Съешьте одну с утра.',

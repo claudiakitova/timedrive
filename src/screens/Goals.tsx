@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create, reorder, setHighlight, update } from '../data/store';
 import { shiftDays } from '../domain/dates';
-import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, readyToFinish, slotsToClear, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
+import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, reachedOn, readyToFinish, slotsToClear, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
 import { isDone } from '../domain/plan';
 import type { AllData, Elephant, ElephantStatus, ISODate, Task } from '../domain/types';
 import { useI18n } from '../i18n';
@@ -34,6 +34,7 @@ export function Goals({ data }: { data: AllData }) {
       key={e.id}
       goal={e}
       summary={summarize(steaksOfGoal.get(e.id) ?? [], day, dayPlan)}
+      reached={e.status === 'done' ? reachedOn(steaksOfGoal.get(e.id) ?? []) : undefined}
       withNext={withNext}
       onOpen={() => setOpenId(e.id)}
       onDoToday={(s) => void putOn(s, e, day, data, day)}
@@ -114,12 +115,14 @@ export function Goals({ data }: { data: AllData }) {
 function GoalRow({
   goal,
   summary: p,
+  reached,
   withNext,
   onOpen,
   onDoToday,
 }: {
   goal: Elephant;
   summary: GoalSummary;
+  reached?: ISODate;
   withNext: boolean;
   onOpen: () => void;
   onDoToday: (steak: Task) => void;
@@ -131,6 +134,7 @@ function GoalRow({
       <button type="button" className="row goal-row" onClick={onOpen}>
         <span className="row-text">
           <span className="row-title">{goal.title}</span>
+          {reached && <span className="row-sub">{t.goalReachedOn(fmt(reached, t.goalReachedDate))}</span>}
           {p.total > 0 && (
             <span className="progress">
               <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * p.done) / p.total}%` }} /></span>

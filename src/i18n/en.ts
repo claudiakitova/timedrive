@@ -132,6 +132,8 @@ export const en = {
   goalStepName: 'Step name',
   goalTomorrow: 'Tomorrow',
   goalFirstStep: 'What is the very first step? Something you can do today or tomorrow.',
+  goalReachedOn: (d: string) => `Reached ${d}`,
+  goalReachedDate: 'MMM d, yyyy',
 
   frogs: 'Frogs',
   frogsHint: 'Small unpleasant tasks. Eat one first thing in the morning.',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, readyToFinish, slotsToClear, steakSlotIsEmpty, steaksByElephant, summarize } from './goals';
+import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, reachedOn, readyToFinish, slotsToClear, steakSlotIsEmpty, steaksByElephant, summarize } from './goals';
 import { progress, steaksOf } from './plan';
 import type { DayPlan, Elephant, Task } from './types';
 
@@ -207,5 +207,17 @@ describe('slotsToClear', () => {
   });
   it('finds nothing for a goal whose steps are all done', () => {
     expect(slotsToClear([task({ id: 'x', doneAt: T0 })], [at(DAY, 'x')], DAY)).toEqual([]);
+  });
+});
+
+describe('reachedOn', () => {
+  it('is the day the last step was done, in local time', () => {
+    const last = new Date(2026, 10, 15, 21, 30).toISOString(); // Nov 15, 2026, 9:30 PM here
+    const steps = [task({ doneAt: new Date(2026, 9, 1, 12).toISOString() }), task({ doneAt: last }), task({})];
+    expect(reachedOn(steps)).toBe('2026-11-15');
+  });
+  it('says nothing when no step was ever done', () => {
+    expect(reachedOn([task({})])).toBeUndefined();
+    expect(reachedOn([])).toBeUndefined();
   });
 });
