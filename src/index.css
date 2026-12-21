@@ -473,6 +473,12 @@ h1, h2 { margin: 0; }
 .intro-dots span { width: 8px; height: 8px; border-radius: 50%; background: #555; }
 .intro-dots span.on { background: var(--accent); }
 .intro .wide-btn { max-width: 360px; }
+/* The first day made of questions */
+.intro-answer { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 10px; border: 1px solid #48484a; background: #2c2c2e; color: #f2f2f2; font-size: 1.05rem; }
+.intro-answer::placeholder { color: #8e8e93; }
+.intro-skip { min-height: 44px; color: #c8c8cc; font-weight: 500; }
+.intro-day { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; text-align: left; font-size: 1.05rem; color: #f2f2f2; }
+.intro-day span { display: block; font-size: 0.8rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
 
 .loading { background: transparent; }
 

@@ -204,7 +204,9 @@ export const en = {
   memoirDays: 'Days',
   memoirWeeks: 'Weeks',
   memoirYears: 'Years',
-  memoirPlaceholder: 'An event of the day',
+  memoirPrompt: 'What went well today?',
+  memoirPlaceholder: 'One good thing, even a small one',
+  memoirEarlier: 'Show earlier',
   noMemoir: 'Write down what went well each day. Good days add up.',
   weekLabel: (from: string, to: string) => `${from} – ${to}`,
 
@@ -306,7 +308,7 @@ export const en = {
 
   intro: [
     { title: 'Plan your day around what matters', body: 'Each day has a main task, a frog and a steak. They sit at the top of the plan so you see them first.' },
-    { title: 'Rigid and flexible tasks', body: 'Rigid tasks are tied to a time, like a meeting at 3 pm. Flexible ones just need to happen sometime that day.' },
+    { title: 'Rigid and flexible tasks', body: 'Rigid tasks have a set time, like a meeting at 3 pm. Flexible ones just need doing that day.' },
     { title: 'Eat the frog', body: 'A frog is a small unpleasant task. Do one first thing in the morning and the rest of the day gets easier.' },
     { title: 'Elephants and steaks', body: 'A big goal is an elephant. You can\'t eat it whole, so cut it into steaks: small concrete steps you can put on a day.' },
     { title: 'Remember the good parts', body: 'Every evening, write down what went well in the Memoir. Reward yourself with small joys along the way.' },
@@ -315,6 +317,22 @@ export const en = {
   introNext: 'Next',
   introStart: 'Start planning',
   introSkip: 'Skip',
+  firstDay: {
+    main: 'What must get done today, even if nothing else does?',
+    mainNote: 'This becomes today\'s main task.',
+    frog: 'What have you been putting off?',
+    frogNote: 'That is your frog. Do it first and the rest of the day gets easier.',
+    elephant: 'Name one big thing you want this year.',
+    elephantNote: 'A big goal is an elephant. It gets eaten one steak at a time.',
+    step: 'What is the first small step?',
+    stepNote: (goal: string) => `The first steak of "${goal}". It goes on today.`,
+    answer: 'Your answer',
+    next: 'Next',
+    skip: 'Skip',
+    done: 'Done. This is your day.',
+    open: 'Open my day',
+    labels: { main: 'Main task', frog: 'Frog', elephant: 'Elephant', steak: 'Steak' },
+  },
 };
 
 export type Strings = typeof en;
