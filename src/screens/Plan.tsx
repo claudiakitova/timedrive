@@ -27,6 +27,7 @@ import { TaskEditor, type TaskDraft } from './TaskEditor';
 
 type Slot = 'main' | 'frog' | 'steak';
 const slotField = { main: 'mainTaskId', frog: 'frogId', steak: 'mainSteakId' } as const;
+const slotsList = [{ slot: 'main' }, { slot: 'frog' }, { slot: 'steak' }] as const;
 
 export function Plan({ data }: { data: AllData }) {
   const { t, fmt, lang } = useI18n();
@@ -80,14 +81,20 @@ export function Plan({ data }: { data: AllData }) {
   }, [data.tasks, days, mode, hl]);
   const daily = useMemo(() => dailyFor(data.dailyItems, data.dailyChecks, day), [data.dailyItems, data.dailyChecks, day]);
   const showsToday = days.includes(realToday);
+  // The day the evening card is about, if it is evening.
+  const eveningDay = isEvening(now) ? realToday : undefined;
+  // In the evening the day's question comes first, with what got done, and
+  // Close the day takes over from the banner: the evening is calm.
+  const showEvening = mode === 'day' && day === realToday && eveningDay !== undefined;
   const behind = useMemo(() => (showsToday ? leftBehind(data.tasks, realToday) : []), [showsToday, data.tasks, realToday]);
-  // In the evening the day's question comes first, with what got done.
-  const showEvening = mode === 'day' && day === realToday && isEvening(now);
+  // Taken from the fresh start in the evening, a task is for tomorrow.
+  const takeFor = eveningDay ? shiftDays(eveningDay, 1) : realToday;
   const savedTonight = useMemo(
-    () => (showEvening ? data.memoir.filter((m) => alive(m) && m.date === day).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : []),
-    [showEvening, data.memoir, day],
+    () => (showEvening ? data.memoir.filter((m) => alive(m) && m.date === eveningDay).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : []),
+    [showEvening, data.memoir, eveningDay],
   );
   const doneSoFar = useMemo(() => (showEvening ? doneOn(data.tasks, day, hl) : undefined), [showEvening, data.tasks, day, hl]);
+  const emptySlots = slotsList.filter(({ slot }) => !hl[slot]);
 
   const title =
     mode === 'day'
@@ -157,7 +164,7 @@ export function Plan({ data }: { data: AllData }) {
 
         {showEvening && doneSoFar && <EveningCard day={day} saved={savedTonight} done={doneSoFar} />}
 
-        {behind.length > 0 && (
+        {behind.length > 0 && !showEvening && (
           <div className="banner">
             <span>{t.leftBehind(behind.length)}</span>
             <button type="button" className="pill tall" onClick={() => setSorting(true)}>
@@ -169,7 +176,9 @@ export function Plan({ data }: { data: AllData }) {
         {mode === 'day' && (
           <section className="card highlights" aria-label={t.mainOfDay}>
             {slots.map(({ slot, task, choose, label }) =>
-              task ? (
+              // In the evening an empty slot is not a request: the empty ones
+              // share one gray line below.
+              !task && showEvening ? null : task ? (
                 <div key={slot} className={`row hl hl-${slot}${isDone(task) ? ' done' : ''}`}>
                   <Badge kind={slot} />
                   <button type="button" className="row-main" onClick={() => setPicking(slot)}>
@@ -187,6 +196,11 @@ export function Plan({ data }: { data: AllData }) {
                   <span className="row-title">{choose}</span>
                 </button>
               ),
+            )}
+            {showEvening && emptySlots.length > 0 && (
+              <button type="button" className="row hl choose plan-hl-quiet" onClick={() => setPicking(emptySlots[0].slot)}>
+                <span className="row-title">{t.notChosenYet(emptySlots.map(({ slot }) => t.doneParts[slot]))}</span>
+              </button>
             )}
           </section>
         )}
@@ -236,8 +250,8 @@ export function Plan({ data }: { data: AllData }) {
       <FreshStart
         open={sorting && behind.length > 0}
         behind={behind}
-        target={isEvening(now) ? shiftDays(realToday, 1) : realToday}
-        tomorrow={isEvening(now)}
+        target={takeFor}
+        tomorrow={takeFor !== realToday}
         data={data}
         onClose={() => setSorting(false)}
       />

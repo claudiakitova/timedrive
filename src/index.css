@@ -554,6 +554,8 @@ a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px
 /* Plan, round 3 */
 .plan-fresh-go { position: sticky; bottom: 0; margin: 12px calc(-1 * var(--gutter)) calc(-16px - env(safe-area-inset-bottom)); padding: 10px var(--gutter) calc(env(safe-area-inset-bottom) + 10px); background: #e9e9ec; box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.08); }
 @media (prefers-color-scheme: dark) { .plan-fresh-go { background: #121214; } }
+.hl.choose.plan-hl-quiet { color: var(--muted); }
+.hl.choose.plan-hl-quiet .row-title { font-weight: 400; }
 .plan-fresh-go .wide-btn { margin-bottom: 0; min-height: 48px; }
 
 /* Lists, round 1 */

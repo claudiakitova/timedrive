@@ -78,6 +78,7 @@ export const en = {
     (parts.length ? `, including ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`}` : '') +
     '.',
   doneParts: { main: 'the main task', frog: 'the frog', steak: 'the steak' },
+  notChosenYet: (parts: string[]) => `Not chosen yet: ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`}`,
 
   task: 'Task',
   newTask: 'New task',

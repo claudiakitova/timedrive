@@ -88,6 +88,7 @@ export const ru: Strings = {
     (parts.length ? `, среди них ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} и ${parts[parts.length - 1]}`}` : '') +
     '.',
   doneParts: { main: 'главное дело', frog: 'лягушка', steak: 'бифштекс' },
+  notChosenYet: (parts) => `Пока не выбрано: ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} и ${parts[parts.length - 1]}`}`,
 
   task: 'Задача',
   newTask: 'Новая задача',
