@@ -569,6 +569,7 @@ a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px
 .plan-close-main { display: block; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
 .plan-close-label { font-weight: 600; }
 .plan-evening-more { gap: 8px; }
+.plan-picker-why { margin: 0 4px 10px; line-height: 1.4; color: var(--muted); }
 .plan-fresh-go .wide-btn { margin-bottom: 0; min-height: 48px; }
 
 /* Lists, round 1 */

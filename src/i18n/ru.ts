@@ -46,6 +46,7 @@ export const ru: Strings = {
   mainOfDay: 'Главное дело дня',
   frogOfDay: 'Лягушка дня',
   steakOfDay: 'Бифштекс дня',
+  mainWhy: 'То одно, ради чего этот день, даже если больше ничего не успеете.',
   nothingToChoose: 'Пока не из чего выбрать. Сначала добавьте задачу.',
   unpin: 'Открепить',
   editTask: 'Изменить задачу',
@@ -83,8 +84,8 @@ export const ru: Strings = {
   eveningPlaceholder: 'Запишите одно хорошее…',
   savedToMemoir: 'Сохранено в мемуарах',
   addAnother: 'Добавить ещё',
-  doneToday: (n, parts) =>
-    `Сделано сегодня: ${n} ${plural(n, 'задача', 'задачи', 'задач')}` +
+  doneToday: (n, daily, parts) =>
+    `Сделано сегодня: ${[n > 0 && `${n} ${plural(n, 'задача', 'задачи', 'задач')}`, daily > 0 && `${daily} ${plural(daily, 'ежедневное', 'ежедневных', 'ежедневных')}`].filter(Boolean).join(' и ')}` +
     (parts.length ? `, среди них ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} и ${parts[parts.length - 1]}`}` : '') +
     '.',
   doneParts: { main: 'главное дело', frog: 'лягушка', steak: 'бифштекс' },
@@ -112,6 +113,7 @@ export const ru: Strings = {
   start: 'Начало',
   duration: 'Длительность',
   minutes: 'мин',
+  durationLabel: (min) => (min < 60 ? `${min} мин` : `${String(min / 60).replace('.', ',')} ч`),
   deadline: 'Срок',
   note: 'Заметка',
   elephant: 'Слон',

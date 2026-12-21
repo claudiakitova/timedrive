@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { create, setHighlight, takeSnapshot, toggleDaily, update } from '../data/store';
+import { create, setHighlight, takeSnapshot, toggleDaily } from '../data/store';
 import { shiftDays, today as todayOf, weekOf } from '../domain/dates';
 import {
   alive,
@@ -97,6 +97,10 @@ export function Plan({ data }: { data: AllData }) {
     [showEvening, data.memoir, eveningDay],
   );
   const doneSoFar = useMemo(() => (showEvening ? doneOn(data.tasks, day, hl) : undefined), [showEvening, data.tasks, day, hl]);
+  const dailyDone = useMemo(
+    () => (showEvening && eveningDay ? dailyFor(data.dailyItems, data.dailyChecks, eveningDay).filter((d) => d.done).length : 0),
+    [showEvening, eveningDay, data.dailyItems, data.dailyChecks],
+  );
   const emptySlots = slotsList.filter(({ slot }) => !hl[slot]);
 
   const title =
@@ -170,6 +174,7 @@ export function Plan({ data }: { data: AllData }) {
             day={eveningDay}
             saved={savedTonight}
             done={doneSoFar}
+            dailyDone={dailyDone}
             data={data}
             nowMinutes={eveningDay === realToday ? now.getHours() * 60 + now.getMinutes() : 24 * 60}
             behind={behind.length}
@@ -288,13 +293,14 @@ type EveningProps = {
   day: ISODate;
   saved: MemoirEntry[];
   done: ReturnType<typeof doneOn>;
+  dailyDone: number;
   data: AllData;
   nowMinutes: number;
   behind: number;
   onSortBehind: () => void;
 };
 
-function EveningCard({ day, saved, done, data, nowMinutes, behind, onSortBehind }: EveningProps) {
+function EveningCard({ day, saved, done, dailyDone, data, nowMinutes, behind, onSortBehind }: EveningProps) {
   const { t } = useI18n();
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
@@ -306,7 +312,7 @@ function EveningCard({ day, saved, done, data, nowMinutes, behind, onSortBehind 
   return (
     <section className="card evening plan-evening" aria-label={t.eveningPrompt}>
       <h2 className="evening-q">{saved.length > 0 ? t.savedToMemoir : t.eveningPrompt}</h2>
-      {done.count > 0 && <p className="plan-done-line">{t.doneToday(done.count, parts)}</p>}
+      {(done.count > 0 || dailyDone > 0) && <p className="plan-done-line">{t.doneToday(done.count, dailyDone, parts)}</p>}
       {saved.length > 0 && (
         <ul className="plan-saved">
           {saved.map((m) => (
@@ -352,7 +358,7 @@ function EveningCard({ day, saved, done, data, nowMinutes, behind, onSortBehind 
 // Close the day: each task still open today goes to tomorrow, to the inbox,
 // or is let go (deleted, with Undo). Then one tap chooses tomorrow's main
 // task. Every change says what happened and can be undone.
-function CloseTheDay({ day, data, nowMinutes, behind, onSortBehind }: Omit<EveningProps, 'saved' | 'done'>) {
+function CloseTheDay({ day, data, nowMinutes, behind, onSortBehind }: Omit<EveningProps, 'saved' | 'done' | 'dailyDone'>) {
   const { t } = useI18n();
   const toast = useToast();
   const letGo = useDelete();
@@ -536,9 +542,12 @@ function PickerBody({ slot, day, data, current, onClose, onEdit }: PickerProps &
       .map((task) => ({ task, note: task.elephantId ? goalTitle.get(task.elephantId) : undefined }));
   }, [slot, day, data.tasks, data.elephants, t]);
 
+  // A flexible task chosen from another day moves here and leaves its old
+  // day's slots; on this day it leaves the other two slots.
   async function choose(task: Task) {
-    if (task.date !== day && task.kind === 'flexible') await update<Task>('tasks', task.id, { date: day });
-    await setHighlight(day, slotField[slot], task.id);
+    const plans = plansByDate(data.dayPlans);
+    if (task.date !== day && task.kind === 'flexible') await writeMove(planMoves([{ task, to: day }], plans, byId(data.tasks), new Date().toISOString()), plans);
+    await writeSlots(chooseSlot(plans.get(day), day, slotField[slot], task.id));
     onClose();
   }
 
@@ -558,6 +567,7 @@ function PickerBody({ slot, day, data, current, onClose, onEdit }: PickerProps &
 
   return (
     <>
+      {slot === 'main' && <p className="plan-picker-why">{t.mainWhy}</p>}
       <form
         className="quick-add boxed"
         onSubmit={(e) => {

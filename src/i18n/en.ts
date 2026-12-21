@@ -36,6 +36,7 @@ export const en = {
   mainOfDay: 'Main task of the day',
   frogOfDay: 'Frog of the day',
   steakOfDay: 'Steak of the day',
+  mainWhy: 'The one thing that makes today count, even if nothing else gets done.',
   nothingToChoose: 'Nothing to choose yet. Add a task first.',
   unpin: 'Unpin',
   editTask: 'Edit the task',
@@ -73,8 +74,8 @@ export const en = {
   eveningPlaceholder: 'Write one good thing…',
   savedToMemoir: 'Saved to Memoir',
   addAnother: 'Add another',
-  doneToday: (n: number, parts: string[]) =>
-    `Done today: ${n === 1 ? '1 task' : `${n} tasks`}` +
+  doneToday: (n: number, daily: number, parts: string[]) =>
+    `Done today: ${[n > 0 && (n === 1 ? '1 task' : `${n} tasks`), daily > 0 && `${daily} daily`].filter(Boolean).join(' and ')}` +
     (parts.length ? `, including ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`}` : '') +
     '.',
   doneParts: { main: 'the main task', frog: 'the frog', steak: 'the steak' },
@@ -102,6 +103,7 @@ export const en = {
   start: 'Start',
   duration: 'Duration',
   minutes: 'min',
+  durationLabel: (min: number) => (min < 60 ? `${min} min` : `${min / 60} h`),
   deadline: 'Deadline',
   note: 'Note',
   elephant: 'Elephant',

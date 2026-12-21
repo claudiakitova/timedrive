@@ -177,3 +177,33 @@ describe('small things', () => {
     expect(tipIndexFor('2026-12-02', 10)).toBe((tipIndexFor('2026-12-01', 10) + 1) % 10);
   });
 });
+
+describe('Plan words in both languages', () => {
+  it('writes durations with plural-correct hours', async () => {
+    const { en } = await import('../i18n/en');
+    const { ru } = await import('../i18n/ru');
+    expect([30, 60, 90, 120].map(en.durationLabel)).toEqual(['30 min', '1 h', '1.5 h', '2 h']);
+    expect([30, 60, 90, 120].map(ru.durationLabel)).toEqual(['30 мин', '1 ч', '1,5 ч', '2 ч']);
+  });
+
+  it('names the fresh start button by what it does', async () => {
+    const { en } = await import('../i18n/en');
+    const { ru } = await import('../i18n/ru');
+    expect(en.freshGo(2, 14, false)).toBe('Take 2, send 14 to the inbox');
+    expect(ru.freshGo(2, 14, false)).toBe('Взять 2, остальные 14 во входящие');
+    expect(en.freshGo(0, 16, false)).toBe('Send all 16 to the inbox');
+    expect(ru.freshGo(0, 16, false)).toBe('Отправить все 16 во входящие');
+    expect(en.freshGo(2, 0, true)).toBe('Take for tomorrow');
+    expect(ru.freshGo(2, 0, true)).toBe('Взять на завтра');
+    expect(ru.freshSent({ inbox: 14, frogs: 1, steps: 0 })).toBe('14 задач теперь в разделе Списки > Входящие. 1 лягушка в разделе Списки > Лягушки.');
+    expect(en.freshSent({ inbox: 14, frogs: 0, steps: 0 })).toBe('14 tasks are in Lists > Inbox.');
+  });
+
+  it('counts daily tasks in "Done today"', async () => {
+    const { en } = await import('../i18n/en');
+    const { ru } = await import('../i18n/ru');
+    expect(en.doneToday(3, 2, [])).toBe('Done today: 3 tasks and 2 daily.');
+    expect(ru.doneToday(3, 2, [])).toBe('Сделано сегодня: 3 задачи и 2 ежедневных.');
+    expect(ru.doneToday(0, 1, [])).toBe('Сделано сегодня: 1 ежедневное.');
+  });
+});

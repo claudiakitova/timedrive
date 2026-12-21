@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { create, setHighlight, update } from '../data/store';
 import { addMinutes } from '../domain/dates';
-import { byId, formProblem, slotsToFill } from '../domain/day';
+import { byId, chooseSlot, formProblem, plansByDate, slotsHolding, slotsToFill } from '../domain/day';
+import { writeSlots } from './moves';
 import { alive, steaksOf } from '../domain/plan';
 import type { AllData, ISODate, Reward, Task, TaskKind, TaskTag } from '../domain/types';
 import { useI18n } from '../i18n';
@@ -80,9 +81,15 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
     else id = (await create<Task>('tasks', fields as Task)).id;
 
     const day = fields.date;
+    const plans = plansByDate(data.dayPlans);
+    // A task moved to another day leaves every slot of its old day.
+    if (existing?.date && existing.date !== day) {
+      await writeSlots(slotsHolding(plans.get(existing.date), existing.id).map((field) => ({ date: existing.date!, field, from: existing.id, to: undefined })));
+    }
     const wasMain = Boolean(existing && plan?.mainTaskId === existing.id);
-    if (day && isMain) await setHighlight(day, 'mainTaskId', id);
-    else if (wasMain && plan) await setHighlight(plan.date, 'mainTaskId', undefined);
+    // The main task of a day is only that: it leaves the frog and steak slots.
+    if (day && isMain && id) await writeSlots(chooseSlot(plans.get(day), day, 'mainTaskId', id));
+    else if (wasMain && plan && plan.date === day) await setHighlight(plan.date, 'mainTaskId', undefined);
 
     // A frog or steak for a day whose frog or steak isn't chosen yet becomes
     // that day's choice. A choice already made is never replaced.
@@ -196,7 +203,7 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
               <span className="inline">
                 <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} aria-label={t.duration}>
                   {[15, 30, 45, 60, 90, 120, 180, 240, 480].map((m) => (
-                    <option key={m} value={m}>{m >= 60 ? `${m / 60} h` : `${m} ${t.minutes}`}</option>
+                    <option key={m} value={m}>{t.durationLabel(m)}</option>
                   ))}
                 </select>
                 {time && <span className="muted">→ {addMinutes(time, duration)}</span>}
