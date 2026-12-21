@@ -94,7 +94,7 @@ export const en = {
 
   goalsCurrent: 'Current',
   goalsReached: 'Reached',
-  newElephant: 'New elephant',
+  newGoal: 'New goal',
   elephantTitle: 'What is the big goal?',
   elephantWhy: 'Why it matters',
   targetDate: 'Target date',
@@ -128,6 +128,12 @@ export const en = {
   goalsDropped: 'Dropped',
   goalsDroppedCount: (n: number) => `Dropped (${n})`,
   goalsDroppedHint: 'Open a goal to bring it back.',
+  goalStep: 'Step',
+  goalStepName: 'Step name',
+  goalTomorrow: 'Tomorrow',
+  goalFirstStep: 'What is the very first step? Something you can do today or tomorrow.',
+  goalReachedOn: (d: string) => `Reached ${d}`,
+  goalReachedDate: 'MMM d, yyyy',
 
   frogs: 'Frogs',
   frogsHint: 'Small unpleasant tasks. Eat one first thing in the morning.',

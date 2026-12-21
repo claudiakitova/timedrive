@@ -104,7 +104,7 @@ export const ru: Strings = {
 
   goalsCurrent: 'Текущие',
   goalsReached: 'Достигнутые',
-  newElephant: 'Новый слон',
+  newGoal: 'Новая цель',
   elephantTitle: 'Какая большая цель?',
   elephantWhy: 'Зачем это мне',
   targetDate: 'Желаемая дата',
@@ -138,6 +138,12 @@ export const ru: Strings = {
   goalsDropped: 'Отменённые',
   goalsDroppedCount: (n) => `Отменённые (${n})`,
   goalsDroppedHint: 'Откройте цель, чтобы вернуть её.',
+  goalStep: 'Шаг',
+  goalStepName: 'Название шага',
+  goalTomorrow: 'Завтра',
+  goalFirstStep: 'Какой самый первый шаг? Такой, чтобы сделать сегодня или завтра.',
+  goalReachedOn: (d) => `Достигнута ${d}`,
+  goalReachedDate: 'd MMMM yyyy',
 
   frogs: 'Лягушки',
   frogsHint: 'Мелкие неприятные дела. Съешьте одну с утра.',
