@@ -64,7 +64,9 @@ export function useDelete() {
   const { t } = useI18n();
   return async (table: TableName, id: string, title?: string) => {
     await remove(table, id);
-    toast(title ? t.deletedNamed(title) : t.deleted, { label: t.undo, run: () => putBack(table, id) });
+    // A memoir entry can be long: the message names only its start.
+    const name = title && title.length > 40 ? `${title.slice(0, 40).trimEnd()}…` : title;
+    toast(name ? t.deletedNamed(name) : t.deleted, { label: t.undo, run: () => putBack(table, id) });
   };
 }
 
