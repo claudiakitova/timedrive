@@ -131,6 +131,7 @@ export const en = {
   goalStep: 'Step',
   goalStepName: 'Step name',
   goalTomorrow: 'Tomorrow',
+  goalFirstStep: 'What is the very first step? Something you can do today or tomorrow.',
 
   frogs: 'Frogs',
   frogsHint: 'Small unpleasant tasks. Eat one first thing in the morning.',

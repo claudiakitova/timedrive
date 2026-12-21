@@ -14,6 +14,7 @@ export function Goals({ data }: { data: AllData }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<'current' | 'reached'>('current');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [freshId, setFreshId] = useState<string | null>(null); // a goal just made: ask for its first step
   const [adding, setAdding] = useState(false);
   const [showDropped, setShowDropped] = useState(false);
 
@@ -23,6 +24,10 @@ export function Goals({ data }: { data: AllData }) {
   const dayPlan = dayPlanFor(data.dayPlans, day);
   const list = tab === 'current' ? lists.active : lists.done;
   const opened = data.elephants.find((e) => e.id === openId);
+  const close = () => {
+    setOpenId(null);
+    setFreshId(null);
+  };
 
   const row = (e: Elephant, withNext: boolean) => (
     <GoalRow
@@ -87,17 +92,18 @@ export function Goals({ data }: { data: AllData }) {
         onCreated={(id) => {
           setAdding(false);
           setOpenId(id);
+          setFreshId(id);
         }}
       />
       <Sheet
         open={Boolean(opened)}
-        onClose={() => setOpenId(null)}
+        onClose={close}
         title={opened?.title ?? ''}
         className="goal-sheet"
         left={<span />}
-        right={<button type="button" className="bar-btn primary" onClick={() => setOpenId(null)}>{t.done}</button>}
+        right={<button type="button" className="bar-btn primary" onClick={close}>{t.done}</button>}
       >
-        {opened && <ElephantDetail key={opened.id} elephant={opened} steaks={steaksOfGoal.get(opened.id) ?? []} data={data} onClose={() => setOpenId(null)} />}
+        {opened && <ElephantDetail key={opened.id} elephant={opened} steaks={steaksOfGoal.get(opened.id) ?? []} data={data} fresh={opened.id === freshId} onClose={close} />}
       </Sheet>
     </>
   );
@@ -248,7 +254,7 @@ function useCommit(initial: string, save: (value: string) => void) {
   };
 }
 
-function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephant; steaks: Task[]; data: AllData; onClose: () => void }) {
+function ElephantDetail({ elephant, steaks, data, fresh, onClose }: { elephant: Elephant; steaks: Task[]; data: AllData; fresh: boolean; onClose: () => void }) {
   const { t, fmt } = useI18n();
   const tick = useTick();
   const day = useToday();
@@ -256,6 +262,23 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
   const nextId = steaks.find((s) => !isDone(s))?.id;
   const [stepId, setStepId] = useState<string | null>(null);
   const stepIndex = steaks.findIndex((s) => s.id === stepId);
+
+  // Right after a goal is made, the step field has the focus and asks for
+  // the very first step: a goal without a next step is the one that dies.
+  // Focused after the sheet opens (the sheet's own opening moves focus).
+  const addRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = window.setTimeout(() => addRef.current?.querySelector('input')?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [fresh]);
+  // The question is the field's description too, for VoiceOver.
+  const empty = steaks.length === 0;
+  useEffect(() => {
+    const input = addRef.current?.querySelector('input');
+    if (empty) input?.setAttribute('aria-describedby', 'goal-first-step');
+    else input?.removeAttribute('aria-describedby');
+  }, [empty]);
   const titleField = useCommit(elephant.title, (v) => v.trim() && void update<Elephant>('elephants', elephant.id, { title: v.trim() }));
   const whyField = useCommit(elephant.why ?? '', (v) => void update<Elephant>('elephants', elephant.id, { why: v.trim() || undefined }));
   const dateField = useCommit(elephant.targetDate ?? '', (v) => void update<Elephant>('elephants', elephant.id, { targetDate: v || undefined }));
@@ -323,13 +346,16 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
             </span>
           </div>
         ))}
-        <QuickAdd
-          placeholder={t.steakPlaceholder}
-          label={t.add}
-          onAdd={(title) =>
-            void create<Task>('tasks', { title, kind: 'flexible', tag: 'steak', elephantId: elephant.id, order: steaks.length })
-          }
-        />
+        {steaks.length === 0 && <p className="card-hint" id="goal-first-step">{t.goalFirstStep}</p>}
+        <div ref={addRef}>
+          <QuickAdd
+            placeholder={t.steakPlaceholder}
+            label={t.add}
+            onAdd={(title) =>
+              void create<Task>('tasks', { title, kind: 'flexible', tag: 'steak', elephantId: elephant.id, order: steaks.length })
+            }
+          />
+        </div>
       </section>
 
       {elephant.status !== 'active' ? (
