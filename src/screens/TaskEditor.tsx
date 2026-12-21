@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { create, remove, setHighlight, update } from '../data/store';
+import { create, setHighlight, update } from '../data/store';
 import { addMinutes } from '../domain/dates';
 import { byId, formProblem, slotsToFill } from '../domain/day';
 import { alive, steaksOf } from '../domain/plan';
 import type { AllData, ISODate, Reward, Task, TaskKind, TaskTag } from '../domain/types';
 import { useI18n } from '../i18n';
+import { useDelete } from '../ui/data';
 import { Segmented, Sheet, Toggle } from '../ui/parts';
 
 export interface TaskDraft {
@@ -26,6 +27,7 @@ export function TaskEditor({ draft, data, onClose }: { draft: TaskDraft | null; 
 
 function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData; onClose: () => void }) {
   const { t } = useI18n();
+  const remove = useDelete();
   const existing = draft.task;
   const plan = data.dayPlans.find((p) => p.date === (existing?.date ?? draft.date));
   const existingReward = existing ? data.rewards.find((r) => alive(r) && r.afterTaskId === existing.id) : undefined;
@@ -94,7 +96,7 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
     const r = reward.trim();
     if (existingReward && r !== existingReward.text) {
       if (r) await update<Reward>('rewards', existingReward.id, { text: r });
-      else await remove('rewards', existingReward.id);
+      else await remove('rewards', existingReward.id, existingReward.text);
     } else if (!existingReward && r) {
       await create<Reward>('rewards', { text: r, afterTaskId: id });
     }
@@ -102,7 +104,7 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
   }
 
   async function del() {
-    if (existing) await remove('tasks', existing.id);
+    if (existing) await remove('tasks', existing.id, existing.title);
     onClose();
   }
 
