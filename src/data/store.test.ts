@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { makeBackup, parseBackup } from '../domain/backup';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBackup, parseBackup, reconcile } from '../domain/backup';
 import { dailyFor, tasksForDays } from '../domain/plan';
 import { emptyData, type DailyItem, type Task } from '../domain/types';
 import { PlannerDB } from './db';
 import {
+  canRestore,
   create,
   dailySnapshot,
   importBackup,
@@ -13,12 +14,14 @@ import {
   listSnapshots,
   readAll,
   readRaw,
+  putBack,
   remove,
   restoreSnapshot,
   setDone,
   syncSnapshot,
   takeSnapshot,
   toggleDaily,
+  update,
 } from './store';
 
 const T = '2026-12-01T09:00:00.000Z';
@@ -92,10 +95,45 @@ describe('store', () => {
     await create<Task>('tasks', { title: 'second', kind: 'flexible' }, d);
     const [snap] = await d.snapshots.toArray();
     await restoreSnapshot(snap.id!, d);
-    expect((await readAll(d)).tasks.map((t) => t.title)).toEqual(['first']);
+    expect((await readAll(d)).tasks.filter((t) => !t.deletedAt).map((t) => t.title)).toEqual(['first']);
     const latest = await d.snapshots.orderBy('takenAt').last();
     expect(latest?.reason).toBe('before-restore');
     expect(latest?.data.tasks).toHaveLength(2);
+  });
+
+  describe('with Google Drive on', () => {
+    afterEach(() => vi.useRealTimers());
+    const at = (iso: string) => vi.setSystemTime(new Date(iso));
+
+    it('a restore wins over the newer records still on Drive', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      at('2026-12-01T09:00:00.000Z');
+      const first = await create<Task>('tasks', { title: 'first', kind: 'flexible' }, d);
+      const gone = await create<Task>('tasks', { title: 'deleted in the copy', kind: 'flexible' }, d);
+      await remove('tasks', gone.id, d);
+      await takeSnapshot('daily', d);
+      at('2026-12-02T09:00:00.000Z');
+      await update<Task>('tasks', first.id, { title: 'changed later' }, d);
+      await putBack('tasks', gone.id, d);
+      await create<Task>('tasks', { title: 'made later', kind: 'flexible' }, d);
+      // Drive got everything before the restore.
+      const drive = await readAll(d);
+
+      at('2026-12-03T09:00:00.000Z');
+      const [snap] = await d.snapshots.toArray();
+      await restoreSnapshot(snap.id!, d);
+
+      const r = reconcile(await readAll(d), drive);
+      expect(r.localChanged).toBe(false);
+      expect(r.remoteChanged).toBe(true);
+      const live = r.data.tasks.filter((t) => !t.deletedAt).map((t) => t.title);
+      expect(live).toEqual(['first']);
+      // Nothing was removed outright: the later task is there, deleted.
+      expect(r.data.tasks).toHaveLength(3);
+      // Drive, once written, agrees on the next round.
+      expect(reconcile(drive, r.data).localChanged).toBe(true);
+      expect(reconcile(r.data, r.data).remoteChanged).toBe(false);
+    });
   });
 
   it('takes at most one daily snapshot, and none of an empty planner', async () => {
@@ -103,6 +141,30 @@ describe('store', () => {
     await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
     expect(await dailySnapshot(d)).toBe(true);
     expect(await dailySnapshot(d)).toBe(false);
+  });
+
+  it('never offers to restore a copy of nothing', () => {
+    expect([canRestore({ records: 0 }), canRestore({ records: 1 })]).toEqual([false, true]);
+  });
+
+  it('is not fooled by a copy stamped in the future, and is not stopped by one', async () => {
+    await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
+    // Taken while the clock was a year ahead.
+    await d.snapshots.add({ takenAt: new Date(Date.now() + 365 * 86_400_000).toISOString(), reason: 'daily', records: 1, data: emptyData() });
+    expect(await dailySnapshot(d)).toBe(true);
+    expect(await dailySnapshot(d)).toBe(false);
+    expect(await dailySnapshot(d)).toBe(false);
+    expect(await d.snapshots.count()).toBe(2);
+  });
+
+  it('names the file a copy before an import was taken for, and forgets it with the copy', async () => {
+    await create<Task>('tasks', { title: 'x', kind: 'flexible' }, d);
+    await importBackup(makeBackup(emptyData(), T), d, 'timedrive-2026-12-01.json');
+    const [s] = await listSnapshots(d);
+    expect([s.reason, s.file]).toEqual(['before-import', 'timedrive-2026-12-01.json']);
+    for (let i = 0; i < KEEP_SNAPSHOTS; i++) await takeSnapshot('daily', d);
+    expect((await listSnapshots(d)).some((x) => x.file)).toBe(false);
+    expect(await d.meta.where('key').startsWith('snapshotFile:').count()).toBe(0);
   });
 
   it(`keeps only the last ${KEEP_SNAPSHOTS} snapshots`, async () => {

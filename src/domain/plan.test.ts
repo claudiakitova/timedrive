@@ -98,6 +98,46 @@ describe('daily tasks', () => {
     ];
     expect(dailyFor(items, checks, '2026-12-02').map((d) => d.done)).toEqual([true, false]);
   });
+
+  describe('a day keeps the list it had', () => {
+    // Made Wednesday Dec 2 (local noon, so the date is the same in any zone a test runs in).
+    const made = '2026-12-02T12:00:00';
+    const run = (fields: Partial<DailyItem>): DailyItem => ({
+      id: 'run', title: 'run', weekdays: [0, 1, 2, 3, 4, 5, 6], active: true, order: 0,
+      createdAt: new Date(made).toISOString(), updatedAt: new Date(made).toISOString(), ...fields,
+    });
+    const tick = (date: string): DailyCheck => ({ id: `run_${date}`, dailyItemId: 'run', date, createdAt: T0, updatedAt: T0 });
+    const ids = (item: DailyItem, day: string, checks: DailyCheck[] = []) => dailyFor([item], checks, day).map((d) => d.item.id);
+
+    it('does not show an item on days before it was made', () => {
+      expect(ids(run({}), '2026-12-01')).toEqual([]);
+      expect(ids(run({}), '2026-12-02')).toEqual(['run']);
+      expect(ids(run({}), '2026-12-20')).toEqual(['run']);
+    });
+
+    it('keeps a deleted item on the days before it was deleted', () => {
+      const gone = run({ deletedAt: new Date('2026-12-10T12:00:00').toISOString() });
+      expect(ids(gone, '2026-12-05', [tick('2026-12-05')])).toEqual(['run']);
+      expect(ids(gone, '2026-12-09')).toEqual(['run']);
+      expect(ids(gone, '2026-12-10')).toEqual([]);
+      expect(ids(gone, '2026-12-11')).toEqual([]);
+      expect(ids(gone, '2026-12-10', [tick('2026-12-10')])).toEqual([]);
+    });
+
+    it('drops a paused item, except on days it was ticked', () => {
+      const paused = run({ active: false });
+      expect(dailyFor([paused], [tick('2026-12-05')], '2026-12-05')).toEqual([{ item: paused, done: true }]);
+      expect(ids(paused, '2026-12-06')).toEqual([]);
+      expect(ids(paused, '2026-12-20')).toEqual([]);
+    });
+
+    it('keeps a ticked day even after the weekdays changed', () => {
+      // Dec 5, 2026 is a Saturday; the item is now weekdays only.
+      const weekdays = run({ weekdays: [1, 2, 3, 4, 5] });
+      expect(ids(weekdays, '2026-12-05', [tick('2026-12-05')])).toEqual(['run']);
+      expect(ids(weekdays, '2026-12-12')).toEqual([]);
+    });
+  });
 });
 
 describe('elephants and steaks', () => {

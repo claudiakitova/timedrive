@@ -20,17 +20,20 @@ export interface SafetyInput {
 }
 
 const WEEK_MS = 7 * 86_400_000;
+// Red only once a month of plans has no copy off this device: before that a
+// warning on every visit to More is noise, and a person learns to skip it.
+const MONTH_MS = 30 * 86_400_000;
 
 export function safety({ records, firstAt, lastExportAt, drive, lastSyncAt, now }: SafetyInput): Safety {
   if (drive === 'reconnect' || drive === 'error') return { say: 'driveStuck', at: lastSyncAt, warn: true };
   if (drive === 'synced' && lastSyncAt) return { say: 'drive', at: lastSyncAt, warn: false };
   if (drive !== 'off') return lastSyncAt ? { say: 'drive', at: lastSyncAt, warn: false } : { say: 'driveNow', warn: false };
   if (records === 0) return { say: 'empty', warn: false };
-  // Until there is a week of plans, there is little to lose: say it calmly.
-  const young = !firstAt || now - Date.parse(firstAt) < WEEK_MS;
+  const age = firstAt ? now - Date.parse(firstAt) : 0;
   if (lastExportAt) {
-    const old = now - Date.parse(lastExportAt) > WEEK_MS;
-    return { say: old ? 'exportOld' : 'exported', at: lastExportAt, warn: old && !young };
+    const since = now - Date.parse(lastExportAt);
+    return { say: since > WEEK_MS ? 'exportOld' : 'exported', at: lastExportAt, warn: since > MONTH_MS && age > MONTH_MS };
   }
-  return young ? { say: 'new', warn: false } : { say: 'onlyHere', warn: true };
+  // Until there is a week of plans, there is little to lose: say it calmly.
+  return age < WEEK_MS ? { say: 'new', warn: false } : { say: 'onlyHere', warn: age > MONTH_MS };
 }

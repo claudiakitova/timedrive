@@ -1,31 +1,30 @@
 import { useMemo, useState } from 'react';
-import { create, remove, setHighlight, update } from '../data/store';
-import { shiftDays } from '../domain/dates';
-import { LIST_PAGE, joysView, page, taskIndex, type JoyRow } from '../domain/lists';
-import { alive, frogAgeDays, frogs, inbox } from '../domain/plan';
+import { create, setHighlight, update } from '../data/store';
+import { LIST_PAGE, WEEK, daysSummary, inboxView, joysView, page, taskIndex, type JoyRow } from '../domain/lists';
+import { alive, frogAgeDays, frogs } from '../domain/plan';
 import type { AllData, DailyItem, Reward, Task } from '../domain/types';
 import { useI18n } from '../i18n';
 import { IconChevron, IconTrash } from '../ui/icons';
-import { Card, Check, Empty, QuickAdd } from '../ui/parts';
+import { Card, Check, Empty, QuickAdd, Sheet } from '../ui/parts';
 import { TaskRow } from '../ui/TaskRow';
-import { useToday } from '../ui/data';
+import { useDelete, useToday } from '../ui/data';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
-
-// Monday first, as on the Plan screen.
-const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
 export function Lists({ data }: { data: AllData }) {
   const { t, fmt } = useI18n();
   const [draft, setDraft] = useState<TaskDraft | null>(null);
+  const [dailyId, setDailyId] = useState<string | null>(null);
   const day = useToday();
+  const del = useDelete();
   const frogPlan = data.dayPlans.find((p) => p.date === day && alive(p))?.frogId;
 
   // Each list walks the tasks once, and only when the data changes.
   const byId = useMemo(() => taskIndex(data.tasks), [data.tasks]);
   const frogList = useMemo(() => frogs(data.tasks), [data.tasks]);
-  const inboxList = useMemo(() => inbox(data.tasks), [data.tasks]);
+  const inboxList = useMemo(() => inboxView(data.tasks), [data.tasks]);
   const dailyItems = useMemo(() => data.dailyItems.filter(alive).sort((a, b) => a.order - b.order), [data.dailyItems]);
+  const dailyOpen = dailyItems.find((i) => i.id === dailyId);
   const joys = useMemo(() => joysView(data.rewards, byId, day), [data.rewards, byId, day]);
 
   // Long lists draw their first rows; the person can ask for the rest.
@@ -56,12 +55,15 @@ export function Lists({ data }: { data: AllData }) {
           {afterTitle && <span className="row-sub">↳ {afterTitle}</span>}
         </span>
       </span>
-      <button type="button" className="tool" aria-label={t.delete} onClick={() => void remove('rewards', r.id)}><IconTrash /></button>
+      <button type="button" className="tool" aria-label={t.delete} onClick={() => void del('rewards', r.id, r.text)}><IconTrash /></button>
     </div>
   );
 
-  // 2026-11-29 was a Sunday (weekday 0); shifting it by wd gives that weekday.
-  const weekdayName = (wd: number) => fmt(shiftDays('2026-11-29', wd), 'EEEEEE');
+  const daysText = (weekdays: number[]) => {
+    const s = daysSummary(weekdays);
+    if (s.kind === 'days') return s.days.map((d) => t.dayShort[d]).join(', ');
+    return { every: t.everyDay, weekdays: t.onWeekdays, weekends: t.onWeekends, none: t.noDays }[s.kind];
+  };
 
   return (
     <>
@@ -94,46 +96,27 @@ export function Lists({ data }: { data: AllData }) {
         </Card>
 
         <Card title={t.inbox} hint={t.inboxHint}>
-          {inboxPage.shown.map((task) => (
-            <TaskRow key={task.id} task={task} onOpen={(x) => setDraft({ task: x })} />
+          {inboxPage.shown.map(({ task, since }) => (
+            <div key={task.id} className="row-wrap lists-inbox">
+              <TaskRow task={task} onOpen={(x) => setDraft({ task: x })} extra={t.inboxSince(fmt(since, t.inboxSinceDate))} />
+              <button type="button" className="lists-today" aria-label={t.inboxToday(task.title)} onClick={() => void update<Task>('tasks', task.id, { date: day })}>
+                <span>{t.eatTodayShort}</span>
+              </button>
+            </div>
           ))}
           {more('inbox', inboxPage.hidden, inboxList.length)}
-          <QuickAdd placeholder={t.titlePlaceholder} label={t.add} onAdd={(title) => void create<Task>('tasks', { title, kind: 'flexible' })} />
+          <QuickAdd placeholder={t.inboxPlaceholder} label={t.add} onAdd={(title) => void create<Task>('tasks', { title, kind: 'flexible' })} />
         </Card>
 
         <Card title={t.dailyTasks} hint={t.dailyEditHint}>
           {dailyItems.map((item) => (
-            <div key={item.id} className={`row daily-edit${item.active ? '' : ' done'}`}>
+            <button key={item.id} type="button" className="row daily-row" onClick={() => setDailyId(item.id)}>
               <span className="row-text">
-                <input
-                  className="inline-input"
-                  defaultValue={item.title}
-                  aria-label={item.title}
-                  onBlur={(e) => e.target.value.trim() && e.target.value !== item.title && void update<DailyItem>('dailyItems', item.id, { title: e.target.value.trim() })}
-                />
-                <span className="weekdays">
-                  {WEEK.map((wd) => {
-                    const on = item.weekdays.includes(wd);
-                    return (
-                      <button
-                        key={wd}
-                        type="button"
-                        aria-pressed={on}
-                        className={on ? 'on' : ''}
-                        onClick={() =>
-                          void update<DailyItem>('dailyItems', item.id, {
-                            weekdays: on ? item.weekdays.filter((d) => d !== wd) : [...item.weekdays, wd].sort(),
-                          })
-                        }
-                      >
-                        {weekdayName(wd)}
-                      </button>
-                    );
-                  })}
-                </span>
+                <span className="row-title">{item.title}</span>
+                <span className="row-sub">{item.active ? daysText(item.weekdays) : t.paused}</span>
               </span>
-              <button type="button" className="tool" aria-label={t.delete} onClick={() => void remove('dailyItems', item.id)}><IconTrash /></button>
-            </div>
+              <IconChevron className="row-chevron" aria-hidden="true" />
+            </button>
           ))}
           <QuickAdd
             placeholder={t.dailyPlaceholder}
@@ -157,6 +140,64 @@ export function Lists({ data }: { data: AllData }) {
         </Card>
       </main>
       <TaskEditor draft={draft} data={data} onClose={() => setDraft(null)} />
+      <Sheet open={Boolean(dailyOpen)} onClose={() => setDailyId(null)} title={t.dailyTask}>
+        {dailyOpen && <DailySheet key={dailyOpen.id} item={dailyOpen} onClose={() => setDailyId(null)} />}
+      </Sheet>
+    </>
+  );
+}
+
+// One daily task: its name, its days, pause or resume, delete. Pausing keeps
+// the ticks it already has (see dailyFor in plan.ts).
+function DailySheet({ item, onClose }: { item: DailyItem; onClose: () => void }) {
+  const { t } = useI18n();
+  const del = useDelete();
+  const set = (changes: Partial<DailyItem>) => void update<DailyItem>('dailyItems', item.id, changes);
+  return (
+    <>
+      <div className="group">
+        <input
+          className="title-input"
+          defaultValue={item.title}
+          aria-label={t.dailyTask}
+          onBlur={(e) => {
+            const title = e.target.value.trim();
+            if (title && title !== item.title) set({ title });
+          }}
+        />
+        <div className="group-row column" role="group" aria-labelledby="daily-days">
+          <span id="daily-days">{t.dailyDays}</span>
+          <span className="daily-days">
+            {WEEK.map((wd) => {
+              const on = item.weekdays.includes(wd);
+              return (
+                <button
+                  key={wd}
+                  type="button"
+                  aria-pressed={on}
+                  className={on ? 'on' : ''}
+                  onClick={() => set({ weekdays: on ? item.weekdays.filter((d) => d !== wd) : [...item.weekdays, wd].sort() })}
+                >
+                  {t.dayShort[wd]}
+                </button>
+              );
+            })}
+          </span>
+        </div>
+      </div>
+      <button type="button" className="wide-btn" onClick={() => set({ active: !item.active })}>
+        {item.active ? t.pause : t.resume}
+      </button>
+      <button
+        type="button"
+        className="wide-btn danger"
+        onClick={() => {
+          onClose();
+          void del('dailyItems', item.id, item.title);
+        }}
+      >
+        {t.deleteDaily}
+      </button>
     </>
   );
 }

@@ -22,7 +22,9 @@ export interface Snapshot {
 }
 
 // What the list of copies shows, without the data.
-export type SnapshotInfo = Required<Pick<Snapshot, 'id' | 'takenAt' | 'reason' | 'records'>>;
+// file: the name of the file a "before import" copy was taken for. Kept in
+// meta under snapshotFile:<id>, so no stored field or index changes.
+export type SnapshotInfo = Required<Pick<Snapshot, 'id' | 'takenAt' | 'reason' | 'records'>> & { file?: string };
 
 export interface Meta {
   key: string;

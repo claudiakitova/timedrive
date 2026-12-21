@@ -67,12 +67,20 @@ export function moveToDay(tasks: Task[], day: ISODate, now: Timestamp): Task[] {
   return tasks.map((t) => ({ ...t, date: day, updatedAt: now }));
 }
 
-// Daily items due on a day, with whether each is checked.
+// Daily items due on a day, with whether each is checked. A day keeps the
+// list it had: an item shows from the day it was made until the day it was
+// deleted (that day and later it's gone), and a paused one drops off, except
+// on days it was ticked. A tick is proof it was there, so a ticked day keeps
+// its item even if the weekdays changed since.
 export function dailyFor(items: DailyItem[], checks: DailyCheck[], day: ISODate) {
   const wd = weekdayOf(day);
   const checked = new Set(checks.filter((c) => alive(c) && c.date === day).map((c) => c.dailyItemId));
   return items
-    .filter((i) => alive(i) && i.active && i.weekdays.includes(wd))
+    .filter((i) => {
+      if (i.deletedAt && timestampToDate(i.deletedAt) <= day) return false;
+      if (checked.has(i.id)) return true;
+      return i.active && i.weekdays.includes(wd) && timestampToDate(i.createdAt) <= day;
+    })
     .sort((a, b) => a.order - b.order)
     .map((item) => ({ item, done: checked.has(item.id) }));
 }
