@@ -529,6 +529,9 @@ h1, h2 { margin: 0; }
 /* Goal and step names break only between words (a word too long for a whole line still breaks, never runs out of the card). */
 .goal-row .row-title, .goal-step .row-title, .goal-next-text { hyphens: manual; word-break: normal; }
 .goal-step-open { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; min-height: 44px; text-align: left; }
+.goal-quiet { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-bottom: 12px; }
+.goal-sheet .sheet-bar { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.goal-sheet .sheet-bar h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; hyphens: manual; overflow-wrap: break-word; }
 .goal-pair { display: flex; gap: 8px; }
 .goal-pair .wide-btn { flex: 1; min-width: 0; }
 .goal-pair .wide-btn[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }

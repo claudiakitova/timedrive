@@ -94,7 +94,7 @@ export const en = {
 
   goalsCurrent: 'Current',
   goalsReached: 'Reached',
-  newElephant: 'New elephant',
+  newGoal: 'New goal',
   elephantTitle: 'What is the big goal?',
   elephantWhy: 'Why it matters',
   targetDate: 'Target date',

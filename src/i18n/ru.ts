@@ -104,7 +104,7 @@ export const ru: Strings = {
 
   goalsCurrent: 'Текущие',
   goalsReached: 'Достигнутые',
-  newElephant: 'Новый слон',
+  newGoal: 'Новая цель',
   elephantTitle: 'Какая большая цель?',
   elephantWhy: 'Зачем это мне',
   targetDate: 'Желаемая дата',

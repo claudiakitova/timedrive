@@ -50,7 +50,7 @@ export function Goals({ data }: { data: AllData }) {
           />
         }
         right={
-          <button type="button" className="icon-btn" aria-label={t.newElephant} onClick={() => setAdding(true)}>
+          <button type="button" className="icon-btn" aria-label={t.newGoal} onClick={() => setAdding(true)}>
             <IconPlus />
           </button>
         }
@@ -89,7 +89,14 @@ export function Goals({ data }: { data: AllData }) {
           setOpenId(id);
         }}
       />
-      <Sheet open={Boolean(opened)} onClose={() => setOpenId(null)} title={t.elephant}>
+      <Sheet
+        open={Boolean(opened)}
+        onClose={() => setOpenId(null)}
+        title={opened?.title ?? ''}
+        className="goal-sheet"
+        left={<span />}
+        right={<button type="button" className="bar-btn primary" onClick={() => setOpenId(null)}>{t.done}</button>}
+      >
         {opened && <ElephantDetail key={opened.id} elephant={opened} steaks={steaksOfGoal.get(opened.id) ?? []} data={data} onClose={() => setOpenId(null)} />}
       </Sheet>
     </>
@@ -177,7 +184,7 @@ function NewElephant({ open, onClose, onCreated }: { open: boolean; onClose: () 
     onCreated(e.id);
   }
   return (
-    <Sheet open={open} onClose={onClose} title={t.newElephant}>
+    <Sheet open={open} onClose={onClose} title={t.newGoal}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -347,7 +354,7 @@ function ElephantDetail({ elephant, steaks, data, onClose }: { elephant: Elephan
               <button type="button" className="wide-btn primary" onClick={() => void setStatus('done')}>{t.markReached}</button>
             </div>
           ) : (
-            <button type="button" className="wide-btn primary" onClick={() => setConfirm('done')}>{t.markReached}</button>
+            <button type="button" className="link-btn goal-quiet" onClick={() => setConfirm('done')}>{t.markReached}</button>
           )}
           <button type="button" className="wide-btn danger" onClick={() => setConfirm('dropped')}>{t.dropElephant}</button>
         </>
