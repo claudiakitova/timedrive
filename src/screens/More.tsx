@@ -262,7 +262,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
                 type="button"
                 className="pill small"
                 onClick={async () => {
-                  if (!window.confirm(t.restoreQ)) return;
+                  if (!window.confirm(drive.state === 'off' ? t.restoreQ : `${t.restoreQ} ${t.restoreQDrive}`)) return;
                   await restoreSnapshot(s.id);
                   toast(t.restored);
                 }}

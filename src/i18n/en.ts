@@ -195,6 +195,7 @@ export const en = {
   snapshotsHint: 'One copy a day, plus one before every import or restore. The last 14 are kept on this device.',
   restore: 'Restore',
   restoreQ: 'Replace everything with this copy? A copy of the current data is kept first.',
+  restoreQDrive: 'Your other devices get this copy too, through Google Drive.',
   restored: 'Restored.',
   noSnapshots: 'The first copy is made tomorrow, once there is something to keep.',
   reason: { daily: 'daily', 'before-import': 'before import', 'before-restore': 'before restore', 'before-upgrade': 'before update', 'before-sync': 'before sync', 'before-fresh-start': 'before a fresh start' } as Record<string, string>,
