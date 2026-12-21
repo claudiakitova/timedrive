@@ -84,16 +84,6 @@ export async function readAll(d = db): Promise<AllData> {
   return checkData(await readRaw(d)).data;
 }
 
-// Replaces everything: only for restoring a copy.
-export async function writeAll(data: AllData, d: PlannerDB = db) {
-  await d.transaction('rw', TABLES.map((t) => d[t]), async () => {
-    for (const t of TABLES) {
-      await table(d, t).clear();
-      await table(d, t).bulkPut(data[t] as Row[]);
-    }
-  });
-}
-
 // Writes merged records over the ones with the same id and leaves the rest,
 // so a damaged record that was kept out of the merge is not wiped either.
 export async function putAll(data: AllData, d: PlannerDB = db) {
@@ -148,11 +138,32 @@ export async function dailySnapshot(d = db) {
   return true;
 }
 
+// Restoring is a change made now, not a step back in time: every record of
+// the copy comes back stamped with this moment, and what is here but not in
+// the copy is deleted now. Otherwise the next sync would find Google Drive's
+// records newer and pull them straight back over the restore.
+export function restoredData(copy: AllData, current: AllData, at: string): AllData {
+  const out = emptyData();
+  for (const t of TABLES) {
+    const inCopy = new Set<string>();
+    const rows: Row[] = [];
+    for (const r of copy[t] as Row[]) {
+      inCopy.add(r.id);
+      rows.push({ ...r, updatedAt: at });
+    }
+    for (const r of current[t] as Row[]) {
+      if (!inCopy.has(r.id)) rows.push({ ...r, deletedAt: r.deletedAt ?? at, updatedAt: at });
+    }
+    (out[t] as Row[]) = rows;
+  }
+  return out;
+}
+
 export async function restoreSnapshot(id: number, d = db) {
   const snap = await d.snapshots.get(id);
   if (!snap) throw new Error('Snapshot not found');
   await takeSnapshot('before-restore', d);
-  await writeAll(snap.data, d);
+  await putAll(restoredData(snap.data, await readRaw(d), now()), d);
 }
 
 // ---- Import ----
