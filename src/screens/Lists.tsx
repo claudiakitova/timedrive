@@ -105,7 +105,7 @@ export function Lists({ data }: { data: AllData }) {
             </div>
           ))}
           {more('inbox', inboxPage.hidden, inboxList.length)}
-          <QuickAdd placeholder={t.titlePlaceholder} label={t.add} onAdd={(title) => void create<Task>('tasks', { title, kind: 'flexible' })} />
+          <QuickAdd placeholder={t.inboxPlaceholder} label={t.add} onAdd={(title) => void create<Task>('tasks', { title, kind: 'flexible' })} />
         </Card>
 
         <Card title={t.dailyTasks} hint={t.dailyEditHint}>

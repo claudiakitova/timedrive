@@ -38,8 +38,8 @@ test('plan a day, tick it off, and keep it after a reload', async ({ page }) => 
 
   // A daily task, added in Lists, appears on the plan and can be ticked
   await page.getByRole('button', { name: 'Lists' }).click();
-  await page.getByPlaceholder('For example: 20 minutes of reading').fill('Stretch');
-  await page.getByPlaceholder('For example: 20 minutes of reading').press('Enter');
+  await page.getByPlaceholder('For example: reading').fill('Stretch');
+  await page.getByPlaceholder('For example: reading').press('Enter');
   await page.getByRole('button', { name: 'Plan' }).click();
   await page.getByRole('checkbox', { name: 'Stretch' }).click();
   await expect(page.getByRole('checkbox', { name: 'Stretch' })).toHaveAttribute('aria-checked', 'true');
