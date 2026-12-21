@@ -4,6 +4,8 @@ import {
   chooseSlot,
   chosenIds,
   closeTheDay,
+  draftFor,
+  draftRecord,
   eveningDayOf,
   mainChoices,
   planMoves,
@@ -370,5 +372,18 @@ describe('the evening', () => {
   it("offers tomorrow's tasks for its main task, timed ones first", () => {
     const tasks = [task({ id: 'f', date: '2026-12-21' }), task({ id: 'r', kind: 'rigid', date: '2026-12-21', time: '08:00' }), task({ id: 'x', date: '2026-12-21', doneAt: T0 })];
     expect(mainChoices(tasks, '2026-12-21').map((t) => t.id)).toEqual(['r', 'f']);
+  });
+});
+
+describe('the unsaved evening line', () => {
+  it('comes back for the same day only', () => {
+    const raw = draftRecord('2026-12-20', 'Long walk with Tim');
+    expect(draftFor(raw, '2026-12-20')).toBe('Long walk with Tim');
+    expect(draftFor(raw, '2026-12-21')).toBe('');
+  });
+  it('is dropped when empty, and a broken record reads as nothing', () => {
+    expect(draftRecord('2026-12-20', '  ')).toBeNull();
+    expect(draftFor('{not json', '2026-12-20')).toBe('');
+    expect(draftFor(null, '2026-12-20')).toBe('');
   });
 });

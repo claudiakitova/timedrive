@@ -20,7 +20,7 @@ import { useDelete, useTick, useToast } from '../ui/data';
 import { Badge, IconCalendar, IconCheck, IconLeft, IconPlus, IconRight } from '../ui/icons';
 import { Card, Check, Segmented, Sheet } from '../ui/parts';
 import { TagMark, TaskRow } from '../ui/TaskRow';
-import { byId, chooseSlot, chosenIds, closeTheDay, doneOn, FIRST_ROWS, followToday, isEvening, mainChoices, newestFirst, planMoves, plansByDate, steakChoices, TAKE_AT_MOST, toggleTake, whereTheyWait } from '../domain/day';
+import { byId, chooseSlot, chosenIds, closeTheDay, doneOn, FIRST_ROWS, draftFor, draftRecord, EVENING_DRAFT_KEY, eveningDayOf, followToday, mainChoices, newestFirst, planMoves, plansByDate, steakChoices, TAKE_AT_MOST, toggleTake, whereTheyWait } from '../domain/day';
 import { undoMove, writeMove, writeSlots } from './moves';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
@@ -84,8 +84,9 @@ export function Plan({ data }: { data: AllData }) {
   }, [data.tasks, days, mode, hl]);
   const daily = useMemo(() => dailyFor(data.dailyItems, data.dailyChecks, day), [data.dailyItems, data.dailyChecks, day]);
   const showsToday = days.includes(realToday);
-  // The day the evening card is about, if it is evening.
-  const eveningDay = isEvening(now) ? realToday : undefined;
+  // The day the evening card is about: today after 6 PM, and still the day
+  // that just ended until 4 AM.
+  const eveningDay = eveningDayOf(now);
   // In the evening the day's question comes first, with what got done, and
   // Close the day takes over from the banner: the evening is calm.
   const showEvening = mode === 'day' && day === realToday && eveningDay !== undefined;
@@ -96,7 +97,11 @@ export function Plan({ data }: { data: AllData }) {
     () => (showEvening ? data.memoir.filter((m) => alive(m) && m.date === eveningDay).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : []),
     [showEvening, data.memoir, eveningDay],
   );
-  const doneSoFar = useMemo(() => (showEvening ? doneOn(data.tasks, day, hl) : undefined), [showEvening, data.tasks, day, hl]);
+  const doneSoFar = useMemo(() => {
+    if (!showEvening || !eveningDay) return undefined;
+    const eveningHl = eveningDay === day ? hl : highlights(data.dayPlans.find((p) => p.date === eveningDay && alive(p)), data.tasks);
+    return doneOn(data.tasks, eveningDay, eveningHl);
+  }, [showEvening, eveningDay, day, hl, data.tasks, data.dayPlans]);
   const dailyDone = useMemo(
     () => (showEvening && eveningDay ? dailyFor(data.dailyItems, data.dailyChecks, eveningDay).filter((d) => d.done).length : 0),
     [showEvening, eveningDay, data.dailyItems, data.dailyChecks],
@@ -171,7 +176,9 @@ export function Plan({ data }: { data: AllData }) {
 
         {showEvening && eveningDay && doneSoFar && (
           <EveningCard
+            key={eveningDay}
             day={eveningDay}
+            yesterday={eveningDay !== realToday}
             saved={savedTonight}
             done={doneSoFar}
             dailyDone={dailyDone}
@@ -291,6 +298,7 @@ export function Plan({ data }: { data: AllData }) {
 
 type EveningProps = {
   day: ISODate;
+  yesterday?: boolean;
   saved: MemoirEntry[];
   done: ReturnType<typeof doneOn>;
   dailyDone: number;
@@ -300,9 +308,32 @@ type EveningProps = {
   onSortBehind: () => void;
 };
 
-function EveningCard({ day, saved, done, dailyDone, data, nowMinutes, behind, onSortBehind }: EveningProps) {
-  const { t } = useI18n();
-  const [text, setText] = useState('');
+function readDraft(day: ISODate) {
+  try {
+    return draftFor(localStorage.getItem(EVENING_DRAFT_KEY), day);
+  } catch {
+    return ''; // private mode
+  }
+}
+
+function keepDraft(day: ISODate, text: string) {
+  try {
+    const rec = draftRecord(day, text);
+    if (rec) localStorage.setItem(EVENING_DRAFT_KEY, rec);
+    else localStorage.removeItem(EVENING_DRAFT_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+function EveningCard({ day, yesterday, saved, done, dailyDone, data, nowMinutes, behind, onSortBehind }: EveningProps) {
+  const { t, fmt } = useI18n();
+  const [text, setTextState] = useState(() => readDraft(day));
+  const setText = (v: string) => {
+    setTextState(v);
+    keepDraft(day, v);
+  };
+  const prompt = yesterday ? t.eveningPromptYesterday(fmt(day, t.eveningDate)) : t.eveningPrompt;
   const [adding, setAdding] = useState(false);
   const [closingAsked, setClosing] = useState(false);
   // Once the good thing is saved, Close the day follows by itself.
@@ -310,8 +341,8 @@ function EveningCard({ day, saved, done, dailyDone, data, nowMinutes, behind, on
   const parts = (['main', 'frog', 'steak'] as const).filter((k) => done[k]).map((k) => t.doneParts[k]);
   const writing = adding || saved.length === 0;
   return (
-    <section className="card evening plan-evening" aria-label={t.eveningPrompt}>
-      <h2 className="evening-q">{saved.length > 0 ? t.savedToMemoir : t.eveningPrompt}</h2>
+    <section className="card evening plan-evening" aria-label={prompt}>
+      <h2 className="evening-q">{saved.length > 0 ? t.savedToMemoir : prompt}</h2>
       {(done.count > 0 || dailyDone > 0) && <p className="plan-done-line">{t.doneToday(done.count, dailyDone, parts)}</p>}
       {saved.length > 0 && (
         <ul className="plan-saved">
@@ -332,7 +363,7 @@ function EveningCard({ day, saved, done, dailyDone, data, nowMinutes, behind, on
             setAdding(false);
           }}
         >
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.eveningPlaceholder} aria-label={t.eveningPrompt} enterKeyHint="done" />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.eveningPlaceholder} aria-label={prompt} enterKeyHint="done" />
           <button type="submit" className="link-btn">{t.save}</button>
         </form>
       )}

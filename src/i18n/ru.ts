@@ -81,6 +81,8 @@ export const ru: Strings = {
   freshTaken: (n, tomorrow) => `${n} ${plural(n, 'задача перенесена', 'задачи перенесены', 'задач перенесено')} на ${tomorrow ? 'завтра' : 'сегодня'}.`,
 
   eveningPrompt: 'Что сегодня получилось?',
+  eveningPromptYesterday: (date) => `Вчера, ${date}: что получилось?`,
+  eveningDate: 'd MMMM',
   eveningPlaceholder: 'Запишите одно хорошее…',
   savedToMemoir: 'Сохранено в мемуарах',
   addAnother: 'Добавить ещё',

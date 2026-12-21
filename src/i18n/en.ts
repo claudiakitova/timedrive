@@ -71,6 +71,8 @@ export const en = {
   freshTaken: (n: number, tomorrow: boolean) => `${n === 1 ? '1 task' : `${n} tasks`} moved to ${tomorrow ? 'tomorrow' : 'today'}.`,
 
   eveningPrompt: 'What went well today?',
+  eveningPromptYesterday: (date: string) => `Yesterday, ${date}: what went well?`,
+  eveningDate: 'MMM d',
   eveningPlaceholder: 'Write one good thing…',
   savedToMemoir: 'Saved to Memoir',
   addAnother: 'Add another',

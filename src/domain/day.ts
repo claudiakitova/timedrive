@@ -315,3 +315,21 @@ export function mainChoices(tasks: Task[], day: ISODate): Task[] {
   flexible.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return [...rigid, ...flexible];
 }
+
+// The evening line not saved yet, kept on the device by date so it survives
+// closing the app and midnight. Read back only for the same day.
+export const EVENING_DRAFT_KEY = 'timedrive.eveningDraft';
+
+export function draftFor(raw: string | null, day: ISODate): string {
+  if (!raw) return '';
+  try {
+    const d = JSON.parse(raw) as { date?: unknown; text?: unknown };
+    return d.date === day && typeof d.text === 'string' ? d.text : '';
+  } catch {
+    return '';
+  }
+}
+
+export function draftRecord(day: ISODate, text: string): string | null {
+  return text.trim() ? JSON.stringify({ date: day, text }) : null;
+}
