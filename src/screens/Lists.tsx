@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { create, remove, setHighlight, update } from '../data/store';
+import { create, setHighlight, update } from '../data/store';
 import { shiftDays } from '../domain/dates';
 import { LIST_PAGE, joysView, page, taskIndex, type JoyRow } from '../domain/lists';
 import { alive, frogAgeDays, frogs, inbox } from '../domain/plan';
@@ -8,7 +8,7 @@ import { useI18n } from '../i18n';
 import { IconChevron, IconTrash } from '../ui/icons';
 import { Card, Check, Empty, QuickAdd } from '../ui/parts';
 import { TaskRow } from '../ui/TaskRow';
-import { useToday } from '../ui/data';
+import { useDelete, useToday } from '../ui/data';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
@@ -19,6 +19,7 @@ export function Lists({ data }: { data: AllData }) {
   const { t, fmt } = useI18n();
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const day = useToday();
+  const del = useDelete();
   const frogPlan = data.dayPlans.find((p) => p.date === day && alive(p))?.frogId;
 
   // Each list walks the tasks once, and only when the data changes.
@@ -56,7 +57,7 @@ export function Lists({ data }: { data: AllData }) {
           {afterTitle && <span className="row-sub">↳ {afterTitle}</span>}
         </span>
       </span>
-      <button type="button" className="tool" aria-label={t.delete} onClick={() => void remove('rewards', r.id)}><IconTrash /></button>
+      <button type="button" className="tool" aria-label={t.delete} onClick={() => void del('rewards', r.id, r.text)}><IconTrash /></button>
     </div>
   );
 
@@ -132,7 +133,7 @@ export function Lists({ data }: { data: AllData }) {
                   })}
                 </span>
               </span>
-              <button type="button" className="tool" aria-label={t.delete} onClick={() => void remove('dailyItems', item.id)}><IconTrash /></button>
+              <button type="button" className="tool" aria-label={t.delete} onClick={() => void del('dailyItems', item.id, item.title)}><IconTrash /></button>
             </div>
           ))}
           <QuickAdd
