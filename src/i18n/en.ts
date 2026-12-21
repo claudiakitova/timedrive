@@ -50,13 +50,24 @@ export const en = {
   dailyHint: 'Add things you do every day in Lists',
 
   leftBehind: (n: number) => (n === 1 ? '1 unfinished task from earlier days' : `${n} unfinished tasks from earlier days`),
-  moveHere: 'Move to today',
   chooseWhatToTake: 'Choose what to take',
   freshTitle: 'From earlier days',
   freshHint: 'Pick up to three to do today. The rest can wait in the inbox without a date.',
   freshPicked: (n: number) => `${n} of 3 picked`,
-  takeToday: 'Take for today',
-  restToInbox: (n: number) => (n === 1 ? 'Send the other 1 task to the inbox' : `Send the other ${n} tasks to the inbox`),
+  freshHintTomorrow: 'Pick up to three to do tomorrow. The rest can wait in the inbox without a date.',
+  freshGo: (take: number, rest: number, tomorrow: boolean) =>
+    take === 0
+      ? rest === 1 ? 'Send it to the inbox' : `Send all ${rest} to the inbox`
+      : rest === 0
+        ? tomorrow ? 'Take for tomorrow' : 'Take for today'
+        : `Take ${take}, send ${rest} to the inbox`,
+  freshSent: (w: { inbox: number; frogs: number; steps: number }) =>
+    [
+      w.inbox && (w.inbox === 1 ? '1 task is in Lists > Inbox.' : `${w.inbox} tasks are in Lists > Inbox.`),
+      w.frogs && (w.frogs === 1 ? '1 frog is in Lists > Frogs.' : `${w.frogs} frogs are in Lists > Frogs.`),
+      w.steps && (w.steps === 1 ? '1 goal step is back in Goals.' : `${w.steps} goal steps are back in Goals.`),
+    ].filter(Boolean).join(' '),
+  freshTaken: (n: number, tomorrow: boolean) => `${n === 1 ? '1 task' : `${n} tasks`} moved to ${tomorrow ? 'tomorrow' : 'today'}.`,
 
   eveningPrompt: 'What went well today?',
   eveningPlaceholder: 'Write one good thing…',

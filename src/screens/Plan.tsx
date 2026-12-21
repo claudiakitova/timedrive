@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { db } from '../data/db';
-import { create, moveTasks, setHighlight, takeSnapshot, toggleDaily, update } from '../data/store';
+import { create, setHighlight, takeSnapshot, toggleDaily, update } from '../data/store';
 import { shiftDays, today as todayOf, weekOf } from '../domain/dates';
 import {
   alive,
@@ -11,34 +10,23 @@ import {
   inbox,
   isDone,
   leftBehind,
-  moveToDay,
   tasksForDays,
   tipIndexFor,
 } from '../domain/plan';
 import type { AllData, ISODate, MemoirEntry, Task } from '../domain/types';
 import { useI18n } from '../i18n';
 import { tips } from '../i18n/tips';
-import { useTick } from '../ui/data';
+import { useTick, useToast } from '../ui/data';
 import { Badge, IconCalendar, IconCheck, IconLeft, IconPlus, IconRight } from '../ui/icons';
 import { Card, Check, Segmented, Sheet } from '../ui/parts';
-import { TaskRow } from '../ui/TaskRow';
-import { byId, chosenIds, doneOn, FIRST_ROWS, followToday, isEvening, newestFirst, slotsForMoved, steakChoices, TAKE_AT_MOST, toggleTake, toInbox, type SlotField } from '../domain/day';
+import { TagMark, TaskRow } from '../ui/TaskRow';
+import { byId, chosenIds, doneOn, FIRST_ROWS, followToday, isEvening, newestFirst, planMoves, plansByDate, steakChoices, TAKE_AT_MOST, toggleTake, whereTheyWait } from '../domain/day';
+import { undoMove, writeMove } from './moves';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
 type Slot = 'main' | 'frog' | 'steak';
 const slotField = { main: 'mainTaskId', frog: 'frogId', steak: 'mainSteakId' } as const;
-
-// Tasks moved to a day fill that day's empty frog and steak slots, the way
-// saving one task does. Worked out before the move, written after it.
-function slotFills(tasks: Task[], day: ISODate, data: AllData) {
-  const plan = data.dayPlans.find((p) => p.date === day && alive(p));
-  return slotsForMoved(tasks, day, plan, byId(data.tasks));
-}
-
-async function fillSlots(day: ISODate, fills: ReturnType<typeof slotFills>) {
-  for (const field of Object.keys(fills) as SlotField[]) await setHighlight(day, field, fills[field]);
-}
 
 export function Plan({ data }: { data: AllData }) {
   const { t, fmt, lang } = useI18n();
@@ -108,11 +96,6 @@ export function Plan({ data }: { data: AllData }) {
 
   const open = (task: Task) => setDraft({ task });
   const newTask = (fields: TaskDraft = {}) => setDraft({ date: day, ...fields });
-  const moveToToday = async (tasks: Task[]) => {
-    const fills = slotFills(tasks, realToday, data);
-    await moveTasks(tasks, realToday);
-    await fillSlots(realToday, fills);
-  };
 
   const slots: { slot: Slot; task?: Task; choose: string; label: string }[] = [
     { slot: 'main', task: hl.main, choose: t.chooseMain, label: t.mainOfDay },
@@ -177,15 +160,9 @@ export function Plan({ data }: { data: AllData }) {
         {behind.length > 0 && (
           <div className="banner">
             <span>{t.leftBehind(behind.length)}</span>
-            {behind.length <= TAKE_AT_MOST ? (
-              <button type="button" className="pill tall" onClick={() => void moveToToday(behind)}>
-                {t.moveHere}
-              </button>
-            ) : (
-              <button type="button" className="pill tall" onClick={() => setSorting(true)}>
-                {t.chooseWhatToTake}
-              </button>
-            )}
+            <button type="button" className="pill tall" onClick={() => setSorting(true)}>
+              {t.chooseWhatToTake}
+            </button>
           </div>
         )}
 
@@ -256,7 +233,14 @@ export function Plan({ data }: { data: AllData }) {
         )}
       </main>
 
-      <FreshStart open={sorting && behind.length > 0} behind={behind} today={realToday} data={data} onClose={() => setSorting(false)} />
+      <FreshStart
+        open={sorting && behind.length > 0}
+        behind={behind}
+        target={isEvening(now) ? shiftDays(realToday, 1) : realToday}
+        tomorrow={isEvening(now)}
+        data={data}
+        onClose={() => setSorting(false)}
+      />
       <TaskEditor draft={draft} data={data} onClose={() => setDraft(null)} />
       <Picker
         slot={picking}
@@ -317,9 +301,11 @@ function EveningCard({ day, saved, done }: { day: ISODate; saved: MemoirEntry[];
 }
 
 // The fresh start: tasks left behind on earlier days, newest first. Take up
-// to three for today; the rest wait in the inbox without a date.
-function FreshStart({ open, behind, today, data, onClose }: { open: boolean; behind: Task[]; today: ISODate; data: AllData; onClose: () => void }) {
+// to three for the day; one button takes them and sends the rest to wait
+// without a day, and the message after it says where they are, with Undo.
+function FreshStart({ open, behind, target, tomorrow, data, onClose }: { open: boolean; behind: Task[]; target: ISODate; tomorrow: boolean; data: AllData; onClose: () => void }) {
   const { t, fmt } = useI18n();
+  const toast = useToast();
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [all, setAll] = useState(false);
   const list = useMemo(() => newestFirst(behind), [behind]);
@@ -331,30 +317,27 @@ function FreshStart({ open, behind, today, data, onClose }: { open: boolean; beh
   };
 
   // One write for the whole sort, so 400 tasks don't mean 400 saves.
-  async function apply(sendRest: boolean) {
-    const stamp = new Date().toISOString();
+  async function apply() {
     const taken = list.filter((x) => picked.has(x.id));
-    const rest = sendRest ? list.filter((x) => !picked.has(x.id)) : [];
-    const fills = slotFills(taken, today, data);
-    // Their days are cleared, so keep a copy first: it can be restored in More.
+    const rest = list.filter((x) => !picked.has(x.id));
+    const plans = plansByDate(data.dayPlans);
+    const move = planMoves(
+      [...taken.map((task) => ({ task, to: target, keepRole: true })), ...rest.map((task) => ({ task, to: undefined }))],
+      plans,
+      byId(data.tasks),
+      new Date().toISOString(),
+    );
+    // A copy of everything as it was, kept in More, besides the Undo below.
     if (rest.length > 0) await takeSnapshot('before-fresh-start');
-    await db.tasks.bulkPut([...moveToDay(taken, today, stamp), ...toInbox(rest, stamp)]);
-    await fillSlots(today, fills);
+    await writeMove(move, plans);
     close();
+    const text = rest.length > 0 ? t.freshSent(whereTheyWait(rest)) : t.freshTaken(taken.length, tomorrow);
+    toast(text, { label: t.undo, run: undoMove(list, move) });
   }
 
   return (
-    <Sheet
-      open={open}
-      onClose={close}
-      title={t.freshTitle}
-      right={
-        <button type="button" className="bar-btn primary" disabled={picked.size === 0} onClick={() => void apply(false)}>
-          {t.takeToday}
-        </button>
-      }
-    >
-      <p className="plan-fresh-hint">{t.freshHint}</p>
+    <Sheet open={open} onClose={close} title={t.freshTitle}>
+      <p className="plan-fresh-hint">{tomorrow ? t.freshHintTomorrow : t.freshHint}</p>
       <p className="plan-fresh-count" aria-live="polite">{t.freshPicked(picked.size)}</p>
       <div className="card">
         {shown.map((task) => {
@@ -372,7 +355,10 @@ function FreshStart({ open, behind, today, data, onClose }: { open: boolean; beh
             >
               <span className={`check${on ? ' on' : ''}`} aria-hidden="true">{on && <IconCheck width={16} height={16} />}</span>
               <span className="row-text">
-                <span className="row-title">{task.title}</span>
+                <span className="row-title">
+                  <TagMark task={task} />
+                  {task.title}
+                </span>
                 {task.date && <span className="row-sub">{fmt(task.date, t.dates.shortYear)}</span>}
               </span>
             </button>
@@ -384,9 +370,11 @@ function FreshStart({ open, behind, today, data, onClose }: { open: boolean; beh
           </button>
         )}
       </div>
-      <button type="button" className="wide-btn" onClick={() => void apply(true)}>
-        {t.restToInbox(list.length - picked.size)}
-      </button>
+      <div className="plan-fresh-go">
+        <button type="button" className="wide-btn primary" onClick={() => void apply()}>
+          {t.freshGo(picked.size, list.length - picked.size, tomorrow)}
+        </button>
+      </div>
     </Sheet>
   );
 }

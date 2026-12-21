@@ -3,7 +3,7 @@
 // and the fresh start for tasks left behind. Pure functions, tested in
 // day.test.ts.
 
-import { shiftDays } from './dates';
+import { shiftDays, toISODate } from './dates';
 import { alive, isDone } from './plan';
 import type { DayPlan, Elephant, ISODate, Task, Timestamp } from './types';
 
@@ -137,4 +137,181 @@ export function formProblem(f: { title: string; kind: Task['kind']; time: string
   if (!f.title.trim()) return 'title';
   if (f.kind === 'rigid' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(f.time)) return 'time';
   return undefined;
+}
+
+// ---- Moving tasks between days, and the slots that go with them ----
+
+export const SLOT_FIELDS: readonly SlotField[] = ['mainTaskId', 'frogId', 'mainSteakId'];
+
+// The live plan of each day, looked up by date (one pass over the plans).
+export function plansByDate(plans: DayPlan[]): Map<ISODate, DayPlan> {
+  const m = new Map<ISODate, DayPlan>();
+  for (const p of plans) if (alive(p)) m.set(p.date, p);
+  return m;
+}
+
+// One slot of one day changing from one task id to another (or to nothing).
+// Kept with what it was, so the change can be undone.
+export interface SlotChange {
+  date: ISODate;
+  field: SlotField;
+  from?: string;
+  to?: string;
+}
+
+export interface Move {
+  task: Task;
+  to: ISODate | undefined; // undefined: back to wait without a day
+  keepRole?: boolean; // the main task, frog or steak of its old day stays one on the new day, if that slot is free
+}
+
+// What moving tasks writes: the tasks with their new day, and the slots that
+// change. A task leaves every slot of its old day, so no day shows a task
+// that is no longer on it. With keepRole, it takes the same slot on the new
+// day (the main task first, then by its frog or steak tag) if nothing else
+// holds it. One task never fills two slots, and a choice is never replaced.
+export function planMoves(moves: Move[], plans: Map<ISODate, DayPlan>, tasks: Map<string, Task>, now: Timestamp) {
+  const changes = new Map<string, SlotChange>();
+  const current = (date: ISODate, field: SlotField) => {
+    const c = changes.get(`${date}|${field}`);
+    return c ? c.to : plans.get(date)?.[field];
+  };
+  const set = (date: ISODate, field: SlotField, to: string | undefined) => {
+    const key = `${date}|${field}`;
+    const before = changes.has(key) ? changes.get(key)!.from : plans.get(date)?.[field];
+    changes.set(key, { date, field, from: before, to });
+  };
+  const out: Task[] = [];
+  for (const { task, to, keepRole } of moves) {
+    if (task.date === to) continue;
+    out.push(to ? { ...task, date: to, updatedAt: now } : toInbox([task], now)[0]);
+    const roles: SlotField[] = [];
+    if (task.date) {
+      for (const f of SLOT_FIELDS) {
+        if (current(task.date, f) === task.id) {
+          roles.push(f);
+          set(task.date, f, undefined);
+        }
+      }
+    }
+    if (!to || !keepRole || isDone(task)) continue;
+    if (task.tag) roles.push(task.tag === 'frog' ? 'frogId' : 'mainSteakId');
+    if (SLOT_FIELDS.some((f) => current(to, f) === task.id)) continue;
+    for (const f of roles) {
+      const held = current(to, f);
+      if (!held || !tasks.has(held)) {
+        set(to, f, task.id);
+        break;
+      }
+    }
+  }
+  return { tasks: out, slots: [...changes.values()].filter((c) => c.from !== c.to) };
+}
+
+// Choosing a task for one slot of a day takes it out of that day's other two
+// slots: a task is the main task or the frog or the steak, never two at once.
+export function chooseSlot(plan: DayPlan | undefined, date: ISODate, field: SlotField, id: string | undefined): SlotChange[] {
+  const live = plan && alive(plan) ? plan : undefined;
+  const out: SlotChange[] = [];
+  if (live?.[field] !== id) out.push({ date, field, from: live?.[field], to: id });
+  if (id) for (const f of SLOT_FIELDS) if (f !== field && live?.[f] === id) out.push({ date, field: f, from: id, to: undefined });
+  return out;
+}
+
+// The slots a task holds on a day.
+export function slotsHolding(plan: DayPlan | undefined, id: string): SlotField[] {
+  return plan && alive(plan) ? SLOT_FIELDS.filter((f) => plan[f] === id) : [];
+}
+
+// The changes undone: each slot goes back to what it was.
+export function reverseSlots(changes: SlotChange[]): SlotChange[] {
+  return [...changes].reverse().map((c) => ({ ...c, from: c.to, to: c.from }));
+}
+
+// Day plans with the changes written in, one record per day, ready for one
+// bulk write. A day with no plan yet gets one.
+export function plansWith(changes: SlotChange[], plans: Map<ISODate, DayPlan>, now: Timestamp): DayPlan[] {
+  const out = new Map<ISODate, DayPlan>();
+  for (const c of changes) {
+    const base = out.get(c.date) ?? plans.get(c.date) ?? { id: c.date, date: c.date, createdAt: now, updatedAt: now };
+    out.set(c.date, { ...base, [c.field]: c.to, updatedAt: now, deletedAt: undefined });
+  }
+  return [...out.values()];
+}
+
+// Undo of a move: each task goes back to the day it had before, with a fresh
+// updatedAt so the undo also wins on other devices. Anything else changed in
+// the meantime (a tick, a new title) is kept.
+export function restoreDates(current: Task[], before: Map<string, ISODate | undefined>, now: Timestamp): Task[] {
+  const out: Task[] = [];
+  for (const t of current) {
+    if (!before.has(t.id)) continue;
+    const copy: Task = { ...t, updatedAt: now };
+    const date = before.get(t.id);
+    if (date) copy.date = date;
+    else delete copy.date;
+    out.push(copy);
+  }
+  return out;
+}
+
+// Where tasks sent "to the inbox" actually wait: flexible ones in Lists >
+// Inbox, frogs in Lists > Frogs, goal steps under their goal.
+export function whereTheyWait(tasks: Task[]) {
+  let inboxN = 0;
+  let frogsN = 0;
+  let stepsN = 0;
+  for (const t of tasks) {
+    if (t.elephantId) stepsN++;
+    else if (t.tag === 'frog') frogsN++;
+    else inboxN++;
+  }
+  return { inbox: inboxN, frogs: frogsN, steps: stepsN };
+}
+
+// ---- The evening ----
+
+// Until this hour the evening card still belongs to the day before.
+export const NIGHT_ENDS_HOUR = 4;
+
+// The day the evening card is about: today after 6 PM, yesterday until 4 AM
+// (a line written at 00:30 is about the day that just ended), else none.
+export function eveningDayOf(now: Date): ISODate | undefined {
+  const h = now.getHours();
+  if (h >= EVENING_HOUR) return toISODate(now);
+  if (h < NIGHT_ENDS_HOUR) return shiftDays(toISODate(now), -1);
+  return undefined;
+}
+
+// Close the day: what is still open on it. Flexible tasks not done, and timed
+// tasks not done whose time has passed (their end before `nowMinutes` on that
+// day; pass 24 * 60 once the day is over). One pass over all tasks.
+export function closeTheDay(tasks: Task[], day: ISODate, nowMinutes: number) {
+  const open: Task[] = [];
+  const passed: Task[] = [];
+  for (const t of tasks) {
+    if (t.date !== day || isDone(t) || !alive(t)) continue;
+    if (t.kind === 'flexible') open.push(t);
+    else if (t.time) {
+      const [h, m] = t.time.split(':').map(Number);
+      if (h * 60 + m + (t.durationMin ?? 0) <= nowMinutes) passed.push(t);
+    }
+  }
+  open.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  passed.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  return { open, passed };
+}
+
+// Choices for tomorrow's main task: the day's tasks not done yet, timed ones
+// first by time, then flexible ones.
+export function mainChoices(tasks: Task[], day: ISODate): Task[] {
+  const rigid: Task[] = [];
+  const flexible: Task[] = [];
+  for (const t of tasks) {
+    if (t.date !== day || isDone(t) || !alive(t)) continue;
+    (t.kind === 'rigid' ? rigid : flexible).push(t);
+  }
+  rigid.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  flexible.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return [...rigid, ...flexible];
 }

@@ -551,6 +551,11 @@ a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px
 .row.pick.plan-fresh-full { opacity: 0.55; }
 .bar-btn:disabled { opacity: 0.5; }
 
+/* Plan, round 3 */
+.plan-fresh-go { position: sticky; bottom: 0; margin: 12px calc(-1 * var(--gutter)) calc(-16px - env(safe-area-inset-bottom)); padding: 10px var(--gutter) calc(env(safe-area-inset-bottom) + 10px); background: #e9e9ec; box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.08); }
+@media (prefers-color-scheme: dark) { .plan-fresh-go { background: #121214; } }
+.plan-fresh-go .wide-btn { margin-bottom: 0; min-height: 48px; }
+
 /* Lists, round 1 */
 .lists-more { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--accent-dark); font-weight: 600; font-size: 0.9rem; text-align: left; }
 .lists-earlier { color: var(--muted); }
