@@ -171,7 +171,7 @@ export const en = {
   screenFailed: 'This screen ran into something it can\'t show. Your data is still on this device. Save a copy below, then open More to restore an earlier copy if needed.',
   exportHint: 'Saves a file you can keep in Files, iCloud Drive or email to yourself.',
   importData: 'Import from a file',
-  importHint: 'Merges the file into what is here. Nothing is lost: the newer copy of each record wins.',
+  importHint: 'Adds what is missing and keeps the newer version of each record.',
   importDone: (added: number, updated: number) => `Imported. ${added} added, ${updated} updated.`,
   importFailed: (msg: string) => `Could not import: ${msg}`,
   importSkipped: (added: number, updated: number, skipped: number, first: string) =>
@@ -250,6 +250,7 @@ export const en = {
   pinRemoved: 'PIN is off.',
   pinDelete: 'Delete',
   pinForgot: 'Forgot PIN?',
+  pinForgotLine: 'The PIN can be removed in 24 hours. Your plans stay.',
   pinForgotBody: 'The PIN can be removed 24 hours from now. Your plans stay as they are. If you remember the PIN before then, enter it and nothing changes.',
   pinForgotGo: 'Remove the PIN in 24 hours',
   pinResetAt: (when: string) => `The PIN will be removed on ${when}. Enter it to keep it.`,

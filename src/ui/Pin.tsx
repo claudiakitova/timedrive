@@ -134,7 +134,10 @@ export function PinLock({ onUnlock }: { onUnlock: () => void }) {
             <button type="button" className="link-btn" onClick={() => setForgot(false)}>{t.cancel}</button>
           </div>
         ) : (
-          <button type="button" className="link-btn" onClick={() => setForgot(true)}>{t.pinForgot}</button>
+          <>
+            <button type="button" className="link-btn" onClick={() => setForgot(true)}>{t.pinForgot}</button>
+            <p className="lock-note">{t.pinForgotLine}</p>
+          </>
         )}
       </main>
     </div>

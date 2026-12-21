@@ -13,9 +13,11 @@ describe('safe at a glance', () => {
     expect(at({ firstAt: daysAgo(2), lastExportAt: daysAgo(10) }).warn).toBe(false);
   });
 
-  it('warns when a week of plans lives only on this device', () => {
-    expect(at({})).toEqual({ say: 'onlyHere', warn: true });
-    expect(at({ lastExportAt: daysAgo(9) })).toEqual({ say: 'exportOld', at: daysAgo(9), warn: true });
+  it('turns red only once a month of plans has no copy off this device', () => {
+    expect(at({ firstAt: daysAgo(31) })).toEqual({ say: 'onlyHere', warn: true });
+    expect(at({ firstAt: daysAgo(29) })).toEqual({ say: 'onlyHere', warn: false });
+    expect(at({ firstAt: daysAgo(200), lastExportAt: daysAgo(9) })).toEqual({ say: 'exportOld', at: daysAgo(9), warn: false });
+    expect(at({ firstAt: daysAgo(200), lastExportAt: daysAgo(31) })).toEqual({ say: 'exportOld', at: daysAgo(31), warn: true });
   });
 
   it('names the last export when it is recent', () => {
