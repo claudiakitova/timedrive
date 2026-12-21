@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { create, remove, update } from '../data/store';
 import { today, weekOf } from '../domain/dates';
+import { MEMOIR_PAGE, memoirPage } from '../domain/memoir';
 import { groupMemoir, type MemoirGrouping } from '../domain/plan';
 import type { AllData, MemoirEntry } from '../domain/types';
 import { useI18n } from '../i18n';
@@ -12,8 +13,12 @@ export function Memoir({ data }: { data: AllData }) {
   const { t, fmt } = useI18n();
   const [by, setBy] = useState<MemoirGrouping>('day');
   const [editing, setEditing] = useState<MemoirEntry | 'new' | null>(null);
+  const [shown, setShown] = useState(MEMOIR_PAGE);
 
-  const groups = groupMemoir(data.memoir, by, (d) => weekOf(d)[0]);
+  // Grouped once per change of the memoir, not on every tick elsewhere; only
+  // the newest groups are drawn, more on request.
+  const groups = useMemo(() => groupMemoir(data.memoir, by, (d) => weekOf(d)[0]), [data.memoir, by]);
+  const visible = memoirPage(groups, shown);
   const heading = (key: string) =>
     by === 'day' ? fmt(key, t.dates.full) : by === 'week' ? t.weekLabel(fmt(key, t.dates.weekFrom), fmt(weekOf(key)[6], t.dates.weekTo)) : key;
 
@@ -23,7 +28,10 @@ export function Memoir({ data }: { data: AllData }) {
         center={
           <Segmented
             value={by}
-            onChange={setBy}
+            onChange={(v) => {
+              setBy(v);
+              setShown(MEMOIR_PAGE);
+            }}
             options={[
               { value: 'day', label: t.memoirDays },
               { value: 'week', label: t.memoirWeeks },
@@ -52,7 +60,7 @@ export function Memoir({ data }: { data: AllData }) {
           <button type="submit" className="link-btn">{t.add}</button>
         </form>
 
-        {groups.map((g) => (
+        {visible.shown.map((g, gi) => (
           <section key={g.key} className="card">
             <header className="card-head"><h2>{heading(g.key)}</h2></header>
             {g.entries.map((e) => (
@@ -61,6 +69,11 @@ export function Memoir({ data }: { data: AllData }) {
                 <span className="memoir-text">{e.text}</span>
               </button>
             ))}
+            {gi === visible.shown.length - 1 && visible.hidden > 0 && (
+              <button type="button" className="lists-more" onClick={() => setShown((n) => n + MEMOIR_PAGE)}>
+                {t.memoirEarlier}
+              </button>
+            )}
           </section>
         ))}
         {groups.length === 0 && <Empty>{t.noMemoir}</Empty>}

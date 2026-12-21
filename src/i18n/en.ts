@@ -172,6 +172,7 @@ export const en = {
   memoirWeeks: 'Weeks',
   memoirYears: 'Years',
   memoirPlaceholder: 'An event of the day',
+  memoirEarlier: 'Show earlier',
   noMemoir: 'Write down what went well each day. Good days add up.',
   weekLabel: (from: string, to: string) => `${from} – ${to}`,
 

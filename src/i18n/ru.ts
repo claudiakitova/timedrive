@@ -182,6 +182,7 @@ export const ru: Strings = {
   memoirWeeks: 'Недели',
   memoirYears: 'Годы',
   memoirPlaceholder: 'Введите событие дня',
+  memoirEarlier: 'Показать раньше',
   noMemoir: 'Записывайте, что получилось за день. Хорошие дни складываются.',
   weekLabel: (from, to) => `${from} – ${to}`,
 
