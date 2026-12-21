@@ -184,7 +184,7 @@ export function Plan({ data }: { data: AllData }) {
             dailyDone={dailyDone}
             data={data}
             nowMinutes={eveningDay === realToday ? now.getHours() * 60 + now.getMinutes() : 24 * 60}
-            behind={behind.length}
+            behind={behind.filter((x) => x.date !== eveningDay).length}
             onSortBehind={() => setSorting(true)}
           />
         )}
