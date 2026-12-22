@@ -9,6 +9,14 @@ export function isNativeApp(): boolean {
   return Boolean((globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
 }
 
+// Where the Privacy link goes. In the App Store app a new window opens in
+// Safari, which can't reach a page stored inside the app, so it gets the
+// public address there.
+export function privacyUrl(lang: 'en' | 'ru', base: string): string {
+  const page = lang === 'ru' ? 'privacy-ru.html' : 'privacy.html';
+  return (isNativeApp() ? 'https://timedrive.nubifere.com/' : base) + page;
+}
+
 export function installHint(
   ua: string = navigator.userAgent,
   standalone: boolean = isStandalone(),
