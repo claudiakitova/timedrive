@@ -73,6 +73,10 @@ export interface DayPlan extends Base {
 export interface MemoirEntry extends Base {
   date: ISODate;
   text: string;
+  // The one entry of its week (Monday to Sunday) chosen as the week's event.
+  // Optional and added without a new schema version: older versions keep the
+  // field as it is and simply don't show it.
+  weekEvent?: boolean;
 }
 
 // A small reward, optionally earned by finishing a task.

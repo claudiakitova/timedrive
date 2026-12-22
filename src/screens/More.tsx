@@ -75,7 +75,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
       const first = r.skipped[0];
       toast(first ? t.importSkipped(r.added, r.updated, r.skipped.length, t.recordIn(t.recordKinds[first.table], first.index + 1)) : t.importDone(r.added, r.updated));
     } catch (e) {
-      toast(t.importFailed(e instanceof BackupError ? e.message : String(e)));
+      toast(t.importFailed(e instanceof BackupError ? t.importErrors[e.code] : String(e)));
     }
   }
 
@@ -99,10 +99,10 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
       <TopBar center={<h1 className="topbar-title">{t.tabs.more}</h1>} />
       <main className="screen">
         <Card title={t.backup} hint={<span className={safe.warn ? 'warn' : undefined} data-testid="safe-glance">{glance}</span>}>
-          <button type="button" className="row link-row" onClick={() => void exportToFile().then((r) => r.how === 'downloaded' && toast(t.exportDownloaded(r.name)), () => toast(t.exportFailed))}>
+          <button type="button" className="row link-row" onClick={() => void exportToFile(undefined, lang).then((r) => r.how === 'downloaded' && toast(t.exportDownloaded(r.name)), () => toast(t.exportFailed))}>
             <span className="row-text">
               <span className="row-title">{t.exportData}</span>
-              <span className="row-sub">{lastExport ? t.lastExport(when(lastExport)) : t.exportHint}</span>
+              <span className="row-sub">{t.exportHint}</span>
             </span>
           </button>
           <button type="button" className="row link-row" onClick={() => fileInput.current?.click()}>
@@ -120,7 +120,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
           <input
             ref={fileInput}
             type="file"
-            accept="application/json,.json"
+            accept="text/html,.html,.htm,application/json,.json"
             hidden
             data-testid="import-file"
             onChange={(e) => {

@@ -3,7 +3,7 @@
 // transaction, so a day never shows a task that has already left it.
 
 import { db } from '../data/db';
-import { plansByDate, plansWith, restoreDates, reverseSlots, stillHolding, type SlotChange } from '../domain/day';
+import { plansByDate, plansWith, restoreDates, reverseSlots, slotsOfOthers, stillHolding, type SlotChange } from '../domain/day';
 import { alive } from '../domain/plan';
 import type { DayPlan, ISODate, Task } from '../domain/types';
 
@@ -31,16 +31,20 @@ export async function writeSlots(slots: SlotChange[]) {
 
 // The undo of a move: each task back on the day it had before (`before` are
 // the tasks as they were), each slot back as it was. Reads the tasks again,
-// so a tick or a rename made in the seconds since is kept.
+// so a tick or a rename made in the seconds since is kept, and a task ticked
+// since stays on its new day with its slot.
 export function undoMove(before: Task[], move: Written) {
-  const dates = new Map(before.map((t) => [t.id, t.date]));
   return async () => {
     const stamp = new Date().toISOString();
+    let staying = new Set<string>();
     await db.transaction('rw', db.tasks, db.dayPlans, async () => {
-      const current = (await db.tasks.bulkGet([...dates.keys()])).filter((t): t is Task => Boolean(t));
-      await db.tasks.bulkPut(restoreDates(current, dates, stamp));
+      const current = (await db.tasks.bulkGet(before.map((t) => t.id))).filter((t): t is Task => Boolean(t));
+      const back = restoreDates(current, before, stamp);
+      const goingBack = new Set(back.map((t) => t.id));
+      staying = new Set(before.map((t) => t.id).filter((id) => !goingBack.has(id)));
+      await db.tasks.bulkPut(back);
     });
     const plans = plansByDate((await db.dayPlans.toArray()).filter((p) => alive(p)));
-    await writeSlots(stillHolding(reverseSlots(move.slots), plans));
+    await writeSlots(stillHolding(slotsOfOthers(reverseSlots(move.slots), staying), plans));
   };
 }

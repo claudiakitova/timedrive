@@ -22,6 +22,7 @@ import { Card, Check, Segmented, Sheet } from '../ui/parts';
 import { TagMark, TaskRow } from '../ui/TaskRow';
 import { byId, chooseSlot, chosenIds, closeTheDay, doneOn, FIRST_ROWS, draftFor, draftRecord, EVENING_DRAFT_KEY, eveningDayOf, followToday, mainChoices, newestFirst, planMoves, plansByDate, steakChoices, steaksForDay, TAKE_AT_MOST, toggleTake, whereTheyWait } from '../domain/day';
 import { undoMove, writeMove, writeSlots } from './moves';
+import { WeekEventCard } from './WeekEvent';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
@@ -188,6 +189,10 @@ export function Plan({ data }: { data: AllData }) {
             onSortBehind={() => setSorting(true)}
           />
         )}
+
+        {/* On Sunday evening, once the day's line is saved: the week's event.
+            Only for the week that is ending; it is gone the next day. */}
+        {showEvening && eveningDay === realToday && savedTonight.length > 0 && <WeekEventCard day={realToday} data={data} />}
 
         {behind.length > 0 && !showEvening && (
           <div className="banner">

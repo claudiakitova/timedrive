@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, reachedOn, readyToFinish, slotsToClear, steakSlotIsEmpty, steaksByElephant, summarize } from './goals';
+import { canSchedule, dayPlanFor, goalsByStatus, nextStepOrder, putOnDay, reachedOn, readyToFinish, slotsToClear, steakSlotIsEmpty, steaksByElephant, summarize } from './goals';
 import { progress, steaksOf } from './plan';
 import type { DayPlan, Elephant, Task } from './types';
 
@@ -56,6 +56,17 @@ describe('steaksByElephant', () => {
     expect(rows).toHaveLength(60);
     expect(rows.every((r) => r.done === 10 && r.total === 30)).toBe(true);
     expect(ms).toBeLessThan(15);
+  });
+});
+
+describe('nextStepOrder', () => {
+  it('puts a new step after every stored step of the goal, deleted ones left out', () => {
+    expect(nextStepOrder([])).toBe(0);
+    const a = task({ id: 'a', elephantId: 'g', order: 0 });
+    const b = task({ id: 'b', elephantId: 'g', order: 1 });
+    const gone = task({ id: 'c', elephantId: 'g', order: 5, deletedAt: T0 });
+    expect(nextStepOrder([a])).toBe(1);
+    expect(nextStepOrder([a, b, gone])).toBe(2);
   });
 });
 

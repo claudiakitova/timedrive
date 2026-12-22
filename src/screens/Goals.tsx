@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { db } from '../data/db';
 import { create, reorder, setHighlight, update } from '../data/store';
 import { shiftDays, timestampToDate } from '../domain/dates';
-import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, reachedOn, readyToFinish, slotsToClear, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
+import { canSchedule, dayPlanFor, goalsByStatus, nextStepOrder, putOnDay, reachedOn, readyToFinish, slotsToClear, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
 import { isDone } from '../domain/plan';
 import type { AllData, Elephant, ElephantStatus, ISODate, Task } from '../domain/types';
 import { useI18n } from '../i18n';
@@ -229,6 +230,15 @@ async function putOn(step: Task, goal: Elephant, target: ISODate, data: AllData,
   if (fill) await setHighlight(target, 'mainSteakId', step.id);
 }
 
+// A new step goes after the goal's steps as stored (read in the same
+// transaction), so two quick adds never share a place.
+async function addStep(goalId: string, title: string) {
+  await db.transaction('rw', db.tasks, async () => {
+    const order = nextStepOrder(await db.tasks.where('elephantId').equals(goalId).toArray());
+    await create<Task>('tasks', { title, kind: 'flexible', tag: 'steak', elephantId: goalId, order });
+  });
+}
+
 // A text or date field that saves once, when the person is done with it: on
 // blur, or when the sheet closes while it still has focus. Saving on every
 // change wrote a whole record (and a whole copy toward Google Drive) per
@@ -362,7 +372,7 @@ function ElephantDetail({ elephant, steaks, data, fresh, onClose }: { elephant: 
             placeholder={t.steakPlaceholder}
             label={t.add}
             onAdd={(title) =>
-              void create<Task>('tasks', { title, kind: 'flexible', tag: 'steak', elephantId: elephant.id, order: steaks.length })
+              void addStep(elephant.id, title)
             }
           />
         </div>

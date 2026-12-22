@@ -63,12 +63,21 @@ test('plan a day, tick it off, and keep it after a reload', async ({ page }) => 
   await page.getByRole('button', { name: 'New goal' }).click();
   await page.getByLabel('What is the big goal?').fill('Run a half marathon');
   await page.getByRole('button', { name: 'Save' }).click();
+  // Each step is waited for before the next is typed, and Do today is the
+  // one named for the first step: with the clock fixed both steps have the
+  // same creation time, so if they ever shared a place either could come
+  // first and Do today would land on Run 3 km.
+  const dialog = page.getByRole('dialog');
   await page.getByPlaceholder('A small concrete step').fill('Buy running shoes');
   await page.getByPlaceholder('A small concrete step').press('Enter');
+  await expect(dialog.getByRole('checkbox', { name: 'Buy running shoes' })).toBeVisible();
   await page.getByPlaceholder('A small concrete step').fill('Run 3 km');
   await page.getByPlaceholder('A small concrete step').press('Enter');
-  await page.getByRole('dialog').getByRole('button', { name: 'Do today' }).first().click();
-  await page.getByRole('checkbox', { name: 'Buy running shoes' }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'Run 3 km' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Do today: Buy running shoes' }).click();
+  await expect(dialog.getByRole('button', { name: 'Do today: Buy running shoes' })).toHaveCount(0);
+  await dialog.getByRole('checkbox', { name: 'Buy running shoes' }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'Buy running shoes' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('1 of 2').first()).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -83,11 +92,19 @@ test('plan a day, tick it off, and keep it after a reload', async ({ page }) => 
   const download = page.waitForEvent('download');
   await page.getByText('Export all data').click();
   const file = await download;
-  const json = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString()));
+  // The export is a page you can read; the data the app loads back sits inside it.
+  expect(file.suggestedFilename()).toMatch(/\.html$/);
+  const text = await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString());
+  const json = JSON.parse(text.match(/id="timedrive-data">([\s\S]*?)<\/script>/)![1]);
   expect(json.app).toBe('timedrive');
   expect(json.data.tasks.map((t: { title: string }) => t.title)).toEqual(
     expect.arrayContaining(['Dentist', 'Call the tax office', 'Finish the report', 'Buy running shoes', 'Run 3 km']),
   );
+
+  // The steak is on today and done before the reload, so a miss after it
+  // means it was lost, not late.
+  await page.getByRole('button', { name: 'Plan' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Buy running shoes' })).toHaveAttribute('aria-checked', 'true');
 
   // Everything survives a reload
   await page.reload();
@@ -95,6 +112,7 @@ test('plan a day, tick it off, and keep it after a reload', async ({ page }) => 
   await expect(page.getByText('Dentist')).toBeVisible();
   await expect(page.getByText('Finish the report').first()).toBeVisible();
   await expect(page.getByText('Buy running shoes')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Buy running shoes' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('checkbox', { name: 'Stretch' })).toHaveAttribute('aria-checked', 'true');
 });
 

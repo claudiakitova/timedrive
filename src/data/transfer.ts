@@ -1,8 +1,9 @@
 // Export to a file and import from one, without any screen: More uses these,
 // and so can the error screen when a screen has thrown.
 
-import { makeBackup, parseBackup, type Skipped } from '../domain/backup';
+import { backupTextFrom, parseBackup, type Skipped } from '../domain/backup';
 import { today } from '../domain/dates';
+import { readablePage, type PageLang } from '../domain/readable';
 import { importBackup, readRaw, setMeta } from './store';
 
 // How a file leaves the device. The browser's own in normal use; tests pass
@@ -34,19 +35,33 @@ export interface ExportOutcome {
   name: string;
 }
 
+// The language the person chose (the same key as src/i18n/index.tsx), for
+// callers outside the screens' language context such as the error screen.
+function storedLang(): PageLang {
+  try {
+    return localStorage.getItem('timedrive.lang') === 'ru' ? 'ru' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 // Saves everything the database holds (damaged records too) as
-// timedrive-YYYY-MM-DD.json: the share sheet where there is one (on iPhone
+// timedrive-YYYY-MM-DD.html, a page that reads like the planner in any
+// browser and carries the whole backup inside (src/domain/readable.ts), so
+// Import loads it back. Google Drive sync keeps its own JSON file. The share
+// sheet where there is one (on iPhone
 // the way into Files or iCloud Drive), otherwise a download. The download is
 // only for browsers without a share sheet: when sharing fails for any reason
 // but the person closing it, this throws, so nothing says "saved" when
 // nothing was (Dec 2026: a failed share used to fall through to a download
 // that iOS ignored, and More still said the copy was made).
-export async function exportToFile(saver: Saver = browserSaver()): Promise<ExportOutcome> {
+export async function exportToFile(saver: Saver = browserSaver(), lang: PageLang = storedLang()): Promise<ExportOutcome> {
   const all = await readRaw();
   const now = new Date().toISOString();
-  const blob = new Blob([JSON.stringify(makeBackup(all, now), null, 2)], { type: 'application/json' });
-  const name = `timedrive-${today()}.json`;
-  const file = new File([blob], name, { type: 'application/json' });
+  const type = 'text/html';
+  const blob = new Blob([readablePage(all, lang, now)], { type });
+  const name = `timedrive-${today()}.html`;
+  const file = new File([blob], name, { type });
   if (saver.share && saver.canShare?.({ files: [file] })) {
     try {
       await saver.share({ files: [file], title: name });
@@ -68,10 +83,11 @@ export interface ImportOutcome {
   skipped: Skipped[]; // damaged records left out, in file order
 }
 
-// Merges a backup file into what is here, after taking a copy. Throws
-// BackupError when the file is refused whole (not JSON, not ours, too new).
+// Merges a backup into what is here, after taking a copy. The file is either
+// the page Export saves or an older .json backup. Throws BackupError when it
+// is refused whole (not ours, not JSON, too new).
 export async function importFromFile(file: Blob): Promise<ImportOutcome> {
-  const parsed = parseBackup(await file.text());
+  const parsed = parseBackup(backupTextFrom(await file.text()));
   const r = await importBackup(parsed, undefined, file instanceof File ? file.name : undefined);
   return { added: r.added, updated: r.updated, skipped: parsed.skipped };
 }
