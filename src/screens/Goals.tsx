@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create, reorder, setHighlight, update } from '../data/store';
-import { shiftDays } from '../domain/dates';
+import { shiftDays, timestampToDate } from '../domain/dates';
 import { canSchedule, dayPlanFor, goalsByStatus, putOnDay, reachedOn, readyToFinish, slotsToClear, steaksByElephant, summarize, type GoalSummary } from '../domain/goals';
 import { isDone } from '../domain/plan';
 import type { AllData, Elephant, ElephantStatus, ISODate, Task } from '../domain/types';
@@ -342,7 +342,11 @@ function ElephantDetail({ elephant, steaks, data, fresh, onClose }: { elephant: 
             <span className="row-text">
               <button type="button" className="goal-step-open" aria-haspopup="dialog" onClick={() => setStepId(s.id)}>
                 <span className="row-title">{s.title}</span>
-                {s.date && <span className="row-sub">{t.scheduledFor(fmt(s.date, t.dates.short))}</span>}
+                {s.doneAt ? (
+                  <span className="row-sub">{t.doneOnDate(fmt(timestampToDate(s.doneAt), t.dates.short))}</span>
+                ) : (
+                  s.date && <span className="row-sub">{t.scheduledFor(fmt(s.date, t.dates.short))}</span>
+                )}
               </button>
               {s.id === nextId && s.date !== day && canSchedule(elephant) && (
                 <button type="button" className="pill small start" aria-label={t.goalDoTodayNamed(s.title)} onClick={() => void putOn(s, elephant, day, data, day)}>

@@ -130,6 +130,7 @@ export const en = {
   steakPlaceholder: 'A small concrete step',
   sendToday: 'Do today',
   scheduledFor: (d: string) => `Planned for ${d}`,
+  doneOnDate: (d: string) => `Done ${d}`,
   markReached: 'Mark as reached',
   markActive: 'Back to current',
   dropElephant: 'Drop this goal',

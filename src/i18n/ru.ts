@@ -140,6 +140,7 @@ export const ru: Strings = {
   steakPlaceholder: 'Небольшой конкретный шаг',
   sendToday: 'Сделать сегодня',
   scheduledFor: (d) => `Запланировано на ${d}`,
+  doneOnDate: (d) => `Сделано ${d}`,
   markReached: 'Цель достигнута',
   markActive: 'Вернуть в актуальные',
   dropElephant: 'Отказаться от цели',
