@@ -216,7 +216,7 @@ export const ru: Strings = {
   memoirWeeks: 'Недели',
   memoirYears: 'Годы',
   memoirPrompt: 'Что сегодня получилось?',
-  memoirPlaceholder: 'Одно хорошее, хоть маленькое',
+  memoirPlaceholder: 'Одно хорошее',
   memoirEarlier: 'Показать раньше',
   noMemoir: 'Записывайте, что получилось за день. Хорошие дни складываются.',
   weekLabel: (from, to) => `${from} – ${to}`,

@@ -206,7 +206,7 @@ export const en = {
   memoirWeeks: 'Weeks',
   memoirYears: 'Years',
   memoirPrompt: 'What went well today?',
-  memoirPlaceholder: 'One good thing, even a small one',
+  memoirPlaceholder: 'One good thing',
   memoirEarlier: 'Show earlier',
   noMemoir: 'Write down what went well each day. Good days add up.',
   weekLabel: (from: string, to: string) => `${from} – ${to}`,
