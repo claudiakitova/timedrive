@@ -92,7 +92,10 @@ test('plan a day, tick it off, and keep it after a reload', async ({ page }) => 
   const download = page.waitForEvent('download');
   await page.getByText('Export all data').click();
   const file = await download;
-  const json = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString()));
+  // The export is a page you can read; the data the app loads back sits inside it.
+  expect(file.suggestedFilename()).toMatch(/\.html$/);
+  const text = await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString());
+  const json = JSON.parse(text.match(/id="timedrive-data">([\s\S]*?)<\/script>/)![1]);
   expect(json.app).toBe('timedrive');
   expect(json.data.tasks.map((t: { title: string }) => t.title)).toEqual(
     expect.arrayContaining(['Dentist', 'Call the tax office', 'Finish the report', 'Buy running shoes', 'Run 3 km']),
