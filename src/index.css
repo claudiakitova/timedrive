@@ -602,3 +602,25 @@ a.pill, .pill.tall { display: inline-flex; align-items: center; min-height: 44px
 .quick-add input { min-height: 44px; }
 .quick-add .link-btn { min-height: 44px; padding: 0 4px; }
 .seg button { min-width: 44px; }
+
+/* Memoir, round 4: the event of the week */
+.week-star { color: var(--accent); margin-right: 4px; }
+.week-star-btn { flex: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; font-size: 1.3rem; line-height: 1; color: var(--muted); }
+.week-star-btn[aria-pressed='true'], .week-star-btn.on { color: var(--accent); }
+.week-star-btn.static .week-star { margin: 0; }
+.week-choice { gap: 8px; padding-right: 4px; }
+.week-choice.on { background: rgba(240, 124, 30, 0.12); }
+.week-choice-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.week-event-date { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.week-event-hint { padding-top: 8px; border-top: 1px solid var(--line); }
+.week-event { display: flex; align-items: flex-start; gap: 2px; padding: 6px 14px 8px 4px; }
+.week-event .week-star-btn { font-size: 1rem; margin-top: 12px; }
+.week-event-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 44px; padding-top: 4px; text-align: left; }
+.week-event-text { font-size: 1.2rem; font-weight: 600; line-height: 1.3; overflow-wrap: break-word; white-space: pre-wrap; }
+.week-none-row { gap: 8px; min-height: 44px; color: var(--muted); }
+.week-none { color: var(--muted); }
+.week-line { min-height: 44px; font-size: 0.9rem; }
+.week-line .memoir-date { font-weight: 600; color: var(--muted); font-size: 0.85rem; min-width: 3.6em; }
+.week-year-dates { font-weight: 600; color: var(--muted); font-size: 0.85rem; min-width: 7.5em; }
+.week-choice-q { padding: 10px 14px 6px; font-size: 1rem; }
+.week-choice-sheet > .week-choice-q + .row { border-top: 1px solid var(--line); }
