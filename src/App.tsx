@@ -62,6 +62,8 @@ export default function App() {
   const go = (next: Tab) => {
     history.replaceState(null, '', `#/${next}`);
     setTab(next);
+    // A tab opens at its top, not where the last tab was scrolled.
+    window.scrollTo(0, 0);
   };
 
   if (locked) return <PinLock onUnlock={unlock} />;

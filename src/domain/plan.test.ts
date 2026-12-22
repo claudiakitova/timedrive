@@ -98,6 +98,46 @@ describe('daily tasks', () => {
     ];
     expect(dailyFor(items, checks, '2026-12-02').map((d) => d.done)).toEqual([true, false]);
   });
+
+  describe('a day keeps the list it had', () => {
+    // Made Wednesday Dec 2 (local noon, so the date is the same in any zone a test runs in).
+    const made = '2026-12-02T12:00:00';
+    const run = (fields: Partial<DailyItem>): DailyItem => ({
+      id: 'run', title: 'run', weekdays: [0, 1, 2, 3, 4, 5, 6], active: true, order: 0,
+      createdAt: new Date(made).toISOString(), updatedAt: new Date(made).toISOString(), ...fields,
+    });
+    const tick = (date: string): DailyCheck => ({ id: `run_${date}`, dailyItemId: 'run', date, createdAt: T0, updatedAt: T0 });
+    const ids = (item: DailyItem, day: string, checks: DailyCheck[] = []) => dailyFor([item], checks, day).map((d) => d.item.id);
+
+    it('does not show an item on days before it was made', () => {
+      expect(ids(run({}), '2026-12-01')).toEqual([]);
+      expect(ids(run({}), '2026-12-02')).toEqual(['run']);
+      expect(ids(run({}), '2026-12-20')).toEqual(['run']);
+    });
+
+    it('keeps a deleted item on the days before it was deleted', () => {
+      const gone = run({ deletedAt: new Date('2026-12-10T12:00:00').toISOString() });
+      expect(ids(gone, '2026-12-05', [tick('2026-12-05')])).toEqual(['run']);
+      expect(ids(gone, '2026-12-09')).toEqual(['run']);
+      expect(ids(gone, '2026-12-10')).toEqual([]);
+      expect(ids(gone, '2026-12-11')).toEqual([]);
+      expect(ids(gone, '2026-12-10', [tick('2026-12-10')])).toEqual([]);
+    });
+
+    it('drops a paused item, except on days it was ticked', () => {
+      const paused = run({ active: false });
+      expect(dailyFor([paused], [tick('2026-12-05')], '2026-12-05')).toEqual([{ item: paused, done: true }]);
+      expect(ids(paused, '2026-12-06')).toEqual([]);
+      expect(ids(paused, '2026-12-20')).toEqual([]);
+    });
+
+    it('keeps a ticked day even after the weekdays changed', () => {
+      // Dec 5, 2026 is a Saturday; the item is now weekdays only.
+      const weekdays = run({ weekdays: [1, 2, 3, 4, 5] });
+      expect(ids(weekdays, '2026-12-05', [tick('2026-12-05')])).toEqual(['run']);
+      expect(ids(weekdays, '2026-12-12')).toEqual([]);
+    });
+  });
 });
 
 describe('elephants and steaks', () => {
@@ -175,5 +215,35 @@ describe('small things', () => {
   it('keeps the tip for a whole day and changes it the next', () => {
     expect(tipIndexFor('2026-12-01', 10)).toBe(tipIndexFor('2026-12-01', 10));
     expect(tipIndexFor('2026-12-02', 10)).toBe((tipIndexFor('2026-12-01', 10) + 1) % 10);
+  });
+});
+
+describe('Plan words in both languages', () => {
+  it('writes durations with plural-correct hours', async () => {
+    const { en } = await import('../i18n/en');
+    const { ru } = await import('../i18n/ru');
+    expect([30, 60, 90, 120].map(en.durationLabel)).toEqual(['30 min', '1 h', '1.5 h', '2 h']);
+    expect([30, 60, 90, 120].map(ru.durationLabel)).toEqual(['30 мин', '1 ч', '1,5 ч', '2 ч']);
+  });
+
+  it('names the fresh start button by what it does', async () => {
+    const { en } = await import('../i18n/en');
+    const { ru } = await import('../i18n/ru');
+    expect(en.freshGo(2, 14, false)).toBe('Take 2, send 14 to the inbox');
+    expect(ru.freshGo(2, 14, false)).toBe('Взять 2, остальные 14 во входящие');
+    expect(en.freshGo(0, 16, false)).toBe('Send all 16 to the inbox');
+    expect(ru.freshGo(0, 16, false)).toBe('Отправить все 16 во входящие');
+    expect(en.freshGo(2, 0, true)).toBe('Take for tomorrow');
+    expect(ru.freshGo(2, 0, true)).toBe('Взять на завтра');
+    expect(ru.freshSent({ inbox: 14, frogs: 1, steps: 0 })).toBe('14 задач теперь в разделе Списки > Входящие. 1 лягушка в разделе Списки > Лягушки.');
+    expect(en.freshSent({ inbox: 14, frogs: 0, steps: 0 })).toBe('14 tasks are in Lists > Inbox.');
+  });
+
+  it('counts daily tasks in "Done today"', async () => {
+    const { en } = await import('../i18n/en');
+    const { ru } = await import('../i18n/ru');
+    expect(en.doneToday(3, 2, [])).toBe('Done today: 3 tasks and 2 daily.');
+    expect(ru.doneToday(3, 2, [])).toBe('Сделано сегодня: 3 задачи и 2 ежедневных.');
+    expect(ru.doneToday(0, 1, [])).toBe('Сделано сегодня: 1 ежедневное.');
   });
 });

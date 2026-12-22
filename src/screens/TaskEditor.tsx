@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { create, remove, setHighlight, update } from '../data/store';
+import { create, setHighlight, update } from '../data/store';
 import { addMinutes } from '../domain/dates';
-import { byId, slotsToFill } from '../domain/day';
+import { byId, chooseSlot, formProblem, plansByDate, slotsHolding, slotsToFill } from '../domain/day';
+import { writeSlots } from './moves';
 import { alive, steaksOf } from '../domain/plan';
 import type { AllData, ISODate, Reward, Task, TaskKind, TaskTag } from '../domain/types';
 import { useI18n } from '../i18n';
+import { useDelete } from '../ui/data';
 import { Segmented, Sheet, Toggle } from '../ui/parts';
 
 export interface TaskDraft {
@@ -26,6 +28,7 @@ export function TaskEditor({ draft, data, onClose }: { draft: TaskDraft | null; 
 
 function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData; onClose: () => void }) {
   const { t } = useI18n();
+  const remove = useDelete();
   const existing = draft.task;
   const plan = data.dayPlans.find((p) => p.date === (existing?.date ?? draft.date));
   const existingReward = existing ? data.rewards.find((r) => alive(r) && r.afterTaskId === existing.id) : undefined;
@@ -43,13 +46,19 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
   const [reward, setReward] = useState(existingReward?.text ?? '');
   const [more, setMore] = useState(Boolean(existing?.notes || existing?.deadline || existingReward || draft.elephantId));
   const [error, setError] = useState('');
+  const [timeError, setTimeError] = useState('');
 
   const elephants = data.elephants.filter((e) => alive(e) && e.status === 'active');
 
   async function save() {
     const name = title.trim();
-    if (!name) {
+    const problem = formProblem({ title, kind, time });
+    if (problem === 'title') {
       setError(t.titleRequired);
+      return;
+    }
+    if (problem === 'time') {
+      setTimeError(t.timeRequired);
       return;
     }
     const rigid = kind === 'rigid';
@@ -72,9 +81,15 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
     else id = (await create<Task>('tasks', fields as Task)).id;
 
     const day = fields.date;
+    const plans = plansByDate(data.dayPlans);
+    // A task moved to another day leaves every slot of its old day.
+    if (existing?.date && existing.date !== day) {
+      await writeSlots(slotsHolding(plans.get(existing.date), existing.id).map((field) => ({ date: existing.date!, field, from: existing.id, to: undefined })));
+    }
     const wasMain = Boolean(existing && plan?.mainTaskId === existing.id);
-    if (day && isMain) await setHighlight(day, 'mainTaskId', id);
-    else if (wasMain && plan) await setHighlight(plan.date, 'mainTaskId', undefined);
+    // The main task of a day is only that: it leaves the frog and steak slots.
+    if (day && isMain && id) await writeSlots(chooseSlot(plans.get(day), day, 'mainTaskId', id));
+    else if (wasMain && plan && plan.date === day) await setHighlight(plan.date, 'mainTaskId', undefined);
 
     // A frog or steak for a day whose frog or steak isn't chosen yet becomes
     // that day's choice. A choice already made is never replaced.
@@ -88,7 +103,7 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
     const r = reward.trim();
     if (existingReward && r !== existingReward.text) {
       if (r) await update<Reward>('rewards', existingReward.id, { text: r });
-      else await remove('rewards', existingReward.id);
+      else await remove('rewards', existingReward.id, existingReward.text);
     } else if (!existingReward && r) {
       await create<Reward>('rewards', { text: r, afterTaskId: id });
     }
@@ -96,7 +111,7 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
   }
 
   async function del() {
-    if (existing) await remove('tasks', existing.id);
+    if (existing) await remove('tasks', existing.id, existing.title);
     onClose();
   }
 
@@ -170,17 +185,28 @@ function EditorForm({ draft, data, onClose }: { draft: TaskDraft; data: AllData;
           <>
             <label className="group-row between">
               <span>{t.start}</span>
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={t.start} />
+              <input
+                type="time"
+                value={time}
+                onChange={(e) => {
+                  setTime(e.target.value);
+                  setTimeError('');
+                }}
+                aria-label={t.start}
+                aria-invalid={Boolean(timeError)}
+                aria-required="true"
+              />
             </label>
+            {timeError && <p className="error" role="alert">{timeError}</p>}
             <label className="group-row between">
               <span>{t.duration}</span>
               <span className="inline">
                 <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} aria-label={t.duration}>
                   {[15, 30, 45, 60, 90, 120, 180, 240, 480].map((m) => (
-                    <option key={m} value={m}>{m >= 60 ? `${m / 60} h` : `${m} ${t.minutes}`}</option>
+                    <option key={m} value={m}>{t.durationLabel(m)}</option>
                   ))}
                 </select>
-                <span className="muted">→ {addMinutes(time, duration)}</span>
+                {time && <span className="muted">→ {addMinutes(time, duration)}</span>}
               </span>
             </label>
           </>

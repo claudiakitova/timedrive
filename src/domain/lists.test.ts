@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shiftDays } from './dates';
-import { JOYS_RECENT_DAYS, LIST_PAGE, joysView, page, taskIndex } from './lists';
+import { JOYS_RECENT_DAYS, LIST_PAGE, daysSummary, inboxView, joysView, page, taskIndex } from './lists';
 import { alive, frogs, inbox } from './plan';
 import type { AllData, Reward, Task } from './types';
 
@@ -166,5 +166,41 @@ describe('page', () => {
   it('shows everything when asked, or when the list is short', () => {
     expect(page(rows, true)).toEqual({ shown: rows, hidden: 0 });
     expect(page(rows.slice(0, 30), false).hidden).toBe(0);
+  });
+});
+
+describe('daysSummary', () => {
+  it('names the usual sets in words', () => {
+    expect(daysSummary([0, 1, 2, 3, 4, 5, 6])).toEqual({ kind: 'every' });
+    expect(daysSummary([5, 4, 3, 2, 1])).toEqual({ kind: 'weekdays' });
+    expect(daysSummary([0, 6])).toEqual({ kind: 'weekends' });
+    expect(daysSummary([])).toEqual({ kind: 'none' });
+  });
+
+  it('lists other days Monday first, once each', () => {
+    expect(daysSummary([4, 1])).toEqual({ kind: 'days', days: [1, 4] });
+    expect(daysSummary([0, 1, 1])).toEqual({ kind: 'days', days: [1, 0] });
+    expect(daysSummary([1, 2, 3, 4, 5, 6])).toEqual({ kind: 'days', days: [1, 2, 3, 4, 5, 6] });
+  });
+});
+
+describe('inboxView', () => {
+  const at = (local: string) => new Date(local).toISOString();
+  const t = (id: string, fields: Partial<Task>): Task => ({ id, title: id, kind: 'flexible', createdAt: at('2026-12-01T10:00:00'), updatedAt: at('2026-12-01T10:00:00'), ...fields });
+
+  it('puts the newest arrivals first and says since when each waits', () => {
+    const tasks = [
+      t('old', {}),
+      t('moved-back', { createdAt: at('2026-11-20T10:00:00'), updatedAt: at('2026-12-14T08:00:00') }),
+      t('new', { createdAt: at('2026-12-10T10:00:00'), updatedAt: at('2026-12-10T10:00:00') }),
+      t('dated', { date: '2026-12-14' }),
+      t('frog', { tag: 'frog' }),
+      t('gone', { deletedAt: at('2026-12-02T10:00:00') }),
+    ];
+    expect(inboxView(tasks).map((r) => [r.task.id, r.since])).toEqual([
+      ['moved-back', '2026-12-14'],
+      ['new', '2026-12-10'],
+      ['old', '2026-12-01'],
+    ]);
   });
 });

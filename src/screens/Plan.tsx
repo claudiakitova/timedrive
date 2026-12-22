@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { db } from '../data/db';
-import { create, moveTasks, setHighlight, takeSnapshot, toggleDaily, update } from '../data/store';
+import { create, setHighlight, takeSnapshot, toggleDaily } from '../data/store';
 import { shiftDays, today as todayOf, weekOf } from '../domain/dates';
 import {
   alive,
@@ -11,34 +10,27 @@ import {
   inbox,
   isDone,
   leftBehind,
-  moveToDay,
   tasksForDays,
   tipIndexFor,
 } from '../domain/plan';
 import type { AllData, ISODate, MemoirEntry, Task } from '../domain/types';
 import { useI18n } from '../i18n';
 import { tips } from '../i18n/tips';
-import { useTick } from '../ui/data';
+import { useDelete, useTick, useToast } from '../ui/data';
 import { Badge, IconCalendar, IconCheck, IconLeft, IconPlus, IconRight } from '../ui/icons';
 import { Card, Check, Segmented, Sheet } from '../ui/parts';
-import { TaskRow } from '../ui/TaskRow';
-import { byId, chosenIds, doneOn, FIRST_ROWS, followToday, isEvening, newestFirst, slotsForMoved, steakChoices, TAKE_AT_MOST, toggleTake, toInbox, type SlotField } from '../domain/day';
+import { TagMark, TaskRow } from '../ui/TaskRow';
+import { byId, chooseSlot, chosenIds, closeTheDay, doneOn, FIRST_ROWS, draftFor, draftRecord, EVENING_DRAFT_KEY, eveningDayOf, followToday, mainChoices, newestFirst, planMoves, plansByDate, steakChoices, steaksForDay, TAKE_AT_MOST, toggleTake, whereTheyWait } from '../domain/day';
+import { undoMove, writeMove, writeSlots } from './moves';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
 
+// Close the day shows this many rows (and tomorrow's choices) until asked for all.
+const CLOSE_ROWS = 6;
+
 type Slot = 'main' | 'frog' | 'steak';
 const slotField = { main: 'mainTaskId', frog: 'frogId', steak: 'mainSteakId' } as const;
-
-// Tasks moved to a day fill that day's empty frog and steak slots, the way
-// saving one task does. Worked out before the move, written after it.
-function slotFills(tasks: Task[], day: ISODate, data: AllData) {
-  const plan = data.dayPlans.find((p) => p.date === day && alive(p));
-  return slotsForMoved(tasks, day, plan, byId(data.tasks));
-}
-
-async function fillSlots(day: ISODate, fills: ReturnType<typeof slotFills>) {
-  for (const field of Object.keys(fills) as SlotField[]) await setHighlight(day, field, fills[field]);
-}
+const slotsList = [{ slot: 'main' }, { slot: 'frog' }, { slot: 'steak' }] as const;
 
 export function Plan({ data }: { data: AllData }) {
   const { t, fmt, lang } = useI18n();
@@ -92,14 +84,29 @@ export function Plan({ data }: { data: AllData }) {
   }, [data.tasks, days, mode, hl]);
   const daily = useMemo(() => dailyFor(data.dailyItems, data.dailyChecks, day), [data.dailyItems, data.dailyChecks, day]);
   const showsToday = days.includes(realToday);
+  // The day the evening card is about: today after 6 PM, and still the day
+  // that just ended until 4 AM.
+  const eveningDay = eveningDayOf(now);
+  // In the evening the day's question comes first, with what got done, and
+  // Close the day takes over from the banner: the evening is calm.
+  const showEvening = mode === 'day' && day === realToday && eveningDay !== undefined;
   const behind = useMemo(() => (showsToday ? leftBehind(data.tasks, realToday) : []), [showsToday, data.tasks, realToday]);
-  // In the evening the day's question comes first, with what got done.
-  const showEvening = mode === 'day' && day === realToday && isEvening(now);
+  // Taken from the fresh start in the evening, a task is for tomorrow.
+  const takeFor = eveningDay ? shiftDays(eveningDay, 1) : realToday;
   const savedTonight = useMemo(
-    () => (showEvening ? data.memoir.filter((m) => alive(m) && m.date === day).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : []),
-    [showEvening, data.memoir, day],
+    () => (showEvening ? data.memoir.filter((m) => alive(m) && m.date === eveningDay).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : []),
+    [showEvening, data.memoir, eveningDay],
   );
-  const doneSoFar = useMemo(() => (showEvening ? doneOn(data.tasks, day, hl) : undefined), [showEvening, data.tasks, day, hl]);
+  const doneSoFar = useMemo(() => {
+    if (!showEvening || !eveningDay) return undefined;
+    const eveningHl = eveningDay === day ? hl : highlights(data.dayPlans.find((p) => p.date === eveningDay && alive(p)), data.tasks);
+    return doneOn(data.tasks, eveningDay, eveningHl);
+  }, [showEvening, eveningDay, day, hl, data.tasks, data.dayPlans]);
+  const dailyDone = useMemo(
+    () => (showEvening && eveningDay ? dailyFor(data.dailyItems, data.dailyChecks, eveningDay).filter((d) => d.done).length : 0),
+    [showEvening, eveningDay, data.dailyItems, data.dailyChecks],
+  );
+  const emptySlots = slotsList.filter(({ slot }) => !hl[slot]);
 
   const title =
     mode === 'day'
@@ -108,11 +115,6 @@ export function Plan({ data }: { data: AllData }) {
 
   const open = (task: Task) => setDraft({ task });
   const newTask = (fields: TaskDraft = {}) => setDraft({ date: day, ...fields });
-  const moveToToday = async (tasks: Task[]) => {
-    const fills = slotFills(tasks, realToday, data);
-    await moveTasks(tasks, realToday);
-    await fillSlots(realToday, fills);
-  };
 
   const slots: { slot: Slot; task?: Task; choose: string; label: string }[] = [
     { slot: 'main', task: hl.main, choose: t.chooseMain, label: t.mainOfDay },
@@ -172,27 +174,36 @@ export function Plan({ data }: { data: AllData }) {
           </button>
         </nav>
 
-        {showEvening && doneSoFar && <EveningCard day={day} saved={savedTonight} done={doneSoFar} />}
+        {showEvening && eveningDay && doneSoFar && (
+          <EveningCard
+            key={eveningDay}
+            day={eveningDay}
+            yesterday={eveningDay !== realToday}
+            saved={savedTonight}
+            done={doneSoFar}
+            dailyDone={dailyDone}
+            data={data}
+            nowMinutes={eveningDay === realToday ? now.getHours() * 60 + now.getMinutes() : 24 * 60}
+            behind={behind.filter((x) => x.date !== eveningDay).length}
+            onSortBehind={() => setSorting(true)}
+          />
+        )}
 
-        {behind.length > 0 && (
+        {behind.length > 0 && !showEvening && (
           <div className="banner">
             <span>{t.leftBehind(behind.length)}</span>
-            {behind.length <= TAKE_AT_MOST ? (
-              <button type="button" className="pill tall" onClick={() => void moveToToday(behind)}>
-                {t.moveHere}
-              </button>
-            ) : (
-              <button type="button" className="pill tall" onClick={() => setSorting(true)}>
-                {t.chooseWhatToTake}
-              </button>
-            )}
+            <button type="button" className="pill tall" onClick={() => setSorting(true)}>
+              {t.chooseWhatToTake}
+            </button>
           </div>
         )}
 
         {mode === 'day' && (
           <section className="card highlights" aria-label={t.mainOfDay}>
             {slots.map(({ slot, task, choose, label }) =>
-              task ? (
+              // In the evening an empty slot is not a request: the empty ones
+              // share one gray line below.
+              !task && showEvening ? null : task ? (
                 <div key={slot} className={`row hl hl-${slot}${isDone(task) ? ' done' : ''}`}>
                   <Badge kind={slot} />
                   <button type="button" className="row-main" onClick={() => setPicking(slot)}>
@@ -210,6 +221,11 @@ export function Plan({ data }: { data: AllData }) {
                   <span className="row-title">{choose}</span>
                 </button>
               ),
+            )}
+            {showEvening && emptySlots.length > 0 && (
+              <button type="button" className="row hl choose plan-hl-quiet" onClick={() => setPicking(emptySlots[0].slot)}>
+                <span className="row-title">{t.notChosenYet(emptySlots.map(({ slot }) => t.doneParts[slot]))}</span>
+              </button>
             )}
           </section>
         )}
@@ -256,7 +272,14 @@ export function Plan({ data }: { data: AllData }) {
         )}
       </main>
 
-      <FreshStart open={sorting && behind.length > 0} behind={behind} today={realToday} data={data} onClose={() => setSorting(false)} />
+      <FreshStart
+        open={sorting && behind.length > 0}
+        behind={behind}
+        target={takeFor}
+        tomorrow={takeFor !== realToday}
+        data={data}
+        onClose={() => setSorting(false)}
+      />
       <TaskEditor draft={draft} data={data} onClose={() => setDraft(null)} />
       <Picker
         slot={picking}
@@ -273,16 +296,54 @@ export function Plan({ data }: { data: AllData }) {
   );
 }
 
-function EveningCard({ day, saved, done }: { day: ISODate; saved: MemoirEntry[]; done: ReturnType<typeof doneOn> }) {
-  const { t } = useI18n();
-  const [text, setText] = useState('');
+type EveningProps = {
+  day: ISODate;
+  yesterday?: boolean;
+  saved: MemoirEntry[];
+  done: ReturnType<typeof doneOn>;
+  dailyDone: number;
+  data: AllData;
+  nowMinutes: number;
+  behind: number;
+  onSortBehind: () => void;
+};
+
+function readDraft(day: ISODate) {
+  try {
+    return draftFor(localStorage.getItem(EVENING_DRAFT_KEY), day);
+  } catch {
+    return ''; // private mode
+  }
+}
+
+function keepDraft(day: ISODate, text: string) {
+  try {
+    const rec = draftRecord(day, text);
+    if (rec) localStorage.setItem(EVENING_DRAFT_KEY, rec);
+    else localStorage.removeItem(EVENING_DRAFT_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+function EveningCard({ day, yesterday, saved, done, dailyDone, data, nowMinutes, behind, onSortBehind }: EveningProps) {
+  const { t, fmt } = useI18n();
+  const [text, setTextState] = useState(() => readDraft(day));
+  const setText = (v: string) => {
+    setTextState(v);
+    keepDraft(day, v);
+  };
+  const prompt = yesterday ? t.eveningPromptYesterday(fmt(day, t.eveningDate)) : t.eveningPrompt;
   const [adding, setAdding] = useState(false);
+  const [closingAsked, setClosing] = useState(false);
+  // Once the good thing is saved, Close the day follows by itself.
+  const closing = closingAsked || saved.length > 0;
   const parts = (['main', 'frog', 'steak'] as const).filter((k) => done[k]).map((k) => t.doneParts[k]);
   const writing = adding || saved.length === 0;
   return (
-    <section className="card evening plan-evening" aria-label={t.eveningPrompt}>
-      <h2 className="evening-q">{saved.length > 0 ? t.savedToMemoir : t.eveningPrompt}</h2>
-      {done.count > 0 && <p className="plan-done-line">{t.doneToday(done.count, parts)}</p>}
+    <section className="card evening plan-evening" aria-label={prompt}>
+      <h2 className="evening-q">{saved.length > 0 ? t.savedToMemoir : prompt}</h2>
+      {(done.count > 0 || dailyDone > 0) && <p className="plan-done-line">{t.doneToday(done.count, dailyDone, parts)}</p>}
       {saved.length > 0 && (
         <ul className="plan-saved">
           {saved.map((m) => (
@@ -290,7 +351,7 @@ function EveningCard({ day, saved, done }: { day: ISODate; saved: MemoirEntry[];
           ))}
         </ul>
       )}
-      {writing ? (
+      {writing && (
         <form
           className="quick-add"
           onSubmit={(e) => {
@@ -302,24 +363,114 @@ function EveningCard({ day, saved, done }: { day: ISODate; saved: MemoirEntry[];
             setAdding(false);
           }}
         >
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.eveningPlaceholder} aria-label={t.eveningPrompt} enterKeyHint="done" />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.eveningPlaceholder} aria-label={prompt} enterKeyHint="done" />
           <button type="submit" className="link-btn">{t.save}</button>
         </form>
-      ) : (
+      )}
+      {(!writing || !closing) && (
         <div className="plan-evening-more">
-          <button type="button" className="link-btn" onClick={() => setAdding(true)}>
-            {t.addAnother}
-          </button>
+          {!closing && (
+            <button type="button" className="link-btn" onClick={() => setClosing(true)}>
+              {t.closeDay}
+            </button>
+          )}
+          {!writing && (
+            <button type="button" className="link-btn" onClick={() => setAdding(true)}>
+              {t.addAnother}
+            </button>
+          )}
         </div>
       )}
+      {closing && <CloseTheDay day={day} data={data} nowMinutes={nowMinutes} behind={behind} onSortBehind={onSortBehind} />}
     </section>
   );
 }
 
+// Close the day: each task still open today goes to tomorrow, to the inbox,
+// or is let go (deleted, with Undo). Then one tap chooses tomorrow's main
+// task. Every change says what happened and can be undone.
+function CloseTheDay({ day, data, nowMinutes, behind, onSortBehind }: Omit<EveningProps, 'saved' | 'done' | 'dailyDone'>) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const letGo = useDelete();
+  const [all, setAll] = useState(false);
+  const tomorrow = shiftDays(day, 1);
+  const { open, passed } = useMemo(() => closeTheDay(data.tasks, day, nowMinutes), [data.tasks, day, nowMinutes]);
+  const choices = useMemo(() => mainChoices(data.tasks, tomorrow), [data.tasks, tomorrow]);
+  const plans = useMemo(() => plansByDate(data.dayPlans), [data.dayPlans]);
+  const tomorrowMain = plans.get(tomorrow)?.mainTaskId;
+  const rows = [...passed.map((task) => ({ task, passed: true })), ...open.map((task) => ({ task, passed: false }))];
+  const shown = all ? rows : rows.slice(0, CLOSE_ROWS);
+
+  async function send(task: Task, to: ISODate | undefined) {
+    const move = planMoves([{ task, to, keepRole: true }], plans, byId(data.tasks), new Date().toISOString());
+    await writeMove(move, plans);
+    toast(to ? t.movedTomorrow : t.freshSent(whereTheyWait([task])), { label: t.undo, run: undoMove([task], move) });
+  }
+
+  return (
+    <div className="plan-close">
+      <h3 className="plan-close-head">{t.closeDay}</h3>
+      {shown.map(({ task, passed: gone }) => (
+        <div key={task.id} className="plan-close-row">
+          <span className="plan-close-title">
+            <TagMark task={task} />
+            {task.title}
+            {gone && <span className="plan-close-passed"> {task.time}, {t.passed}</span>}
+          </span>
+          <span className="plan-close-actions">
+            <button type="button" aria-label={t.closeAction(t.toTomorrow, task.title)} onClick={() => void send(task, tomorrow)}>
+              {t.toTomorrow}
+            </button>
+            {!gone && (
+              <button type="button" aria-label={t.closeAction(t.toInbox, task.title)} onClick={() => void send(task, undefined)}>
+                {t.toInbox}
+              </button>
+            )}
+            <button type="button" aria-label={t.closeAction(t.letGo, task.title)} onClick={() => void letGo('tasks', task.id, task.title)}>
+              {t.letGo}
+            </button>
+          </span>
+        </div>
+      ))}
+      {!all && rows.length > CLOSE_ROWS && (
+        <button type="button" className="row link-row" onClick={() => setAll(true)}>
+          <span className="row-title">{t.showAll(rows.length)}</span>
+        </button>
+      )}
+      {rows.length === 0 && <p className="plan-close-note">{t.allClosed}</p>}
+      {behind > 0 && (
+        <button type="button" className="row link-row" onClick={onSortBehind}>
+          <span className="row-title">{t.moreFromEarlier(behind)}</span>
+        </button>
+      )}
+      {choices.length > 0 && (
+        <div className="plan-close-main" role="group" aria-label={t.tomorrowMain}>
+          <span className="plan-close-label">{t.tomorrowMain}</span>
+          <span className="plan-close-choices">
+            {choices.slice(0, CLOSE_ROWS).map((task) => (
+              <button
+                key={task.id}
+                type="button"
+                aria-pressed={task.id === tomorrowMain}
+                onClick={() => void writeSlots(chooseSlot(plans.get(tomorrow), tomorrow, 'mainTaskId', task.id === tomorrowMain ? undefined : task.id))}
+              >
+                {task.title}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // The fresh start: tasks left behind on earlier days, newest first. Take up
-// to three for today; the rest wait in the inbox without a date.
-function FreshStart({ open, behind, today, data, onClose }: { open: boolean; behind: Task[]; today: ISODate; data: AllData; onClose: () => void }) {
+// to three for the day; one button takes them and sends the rest to wait
+// without a day, and the message after it says where they are, with Undo.
+function FreshStart({ open, behind, target, tomorrow, data, onClose }: { open: boolean; behind: Task[]; target: ISODate; tomorrow: boolean; data: AllData; onClose: () => void }) {
   const { t, fmt } = useI18n();
+  const toast = useToast();
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [all, setAll] = useState(false);
   const list = useMemo(() => newestFirst(behind), [behind]);
@@ -331,30 +482,27 @@ function FreshStart({ open, behind, today, data, onClose }: { open: boolean; beh
   };
 
   // One write for the whole sort, so 400 tasks don't mean 400 saves.
-  async function apply(sendRest: boolean) {
-    const stamp = new Date().toISOString();
+  async function apply() {
     const taken = list.filter((x) => picked.has(x.id));
-    const rest = sendRest ? list.filter((x) => !picked.has(x.id)) : [];
-    const fills = slotFills(taken, today, data);
-    // Their days are cleared, so keep a copy first: it can be restored in More.
+    const rest = list.filter((x) => !picked.has(x.id));
+    const plans = plansByDate(data.dayPlans);
+    const move = planMoves(
+      [...taken.map((task) => ({ task, to: target, keepRole: true })), ...rest.map((task) => ({ task, to: undefined }))],
+      plans,
+      byId(data.tasks),
+      new Date().toISOString(),
+    );
+    // A copy of everything as it was, kept in More, besides the Undo below.
     if (rest.length > 0) await takeSnapshot('before-fresh-start');
-    await db.tasks.bulkPut([...moveToDay(taken, today, stamp), ...toInbox(rest, stamp)]);
-    await fillSlots(today, fills);
+    await writeMove(move, plans);
     close();
+    const text = rest.length > 0 ? t.freshSent(whereTheyWait(rest)) : t.freshTaken(taken.length, tomorrow);
+    toast(text, { label: t.undo, run: undoMove(list, move) });
   }
 
   return (
-    <Sheet
-      open={open}
-      onClose={close}
-      title={t.freshTitle}
-      right={
-        <button type="button" className="bar-btn primary" disabled={picked.size === 0} onClick={() => void apply(false)}>
-          {t.takeToday}
-        </button>
-      }
-    >
-      <p className="plan-fresh-hint">{t.freshHint}</p>
+    <Sheet open={open} onClose={close} title={t.freshTitle}>
+      <p className="plan-fresh-hint">{tomorrow ? t.freshHintTomorrow : t.freshHint}</p>
       <p className="plan-fresh-count" aria-live="polite">{t.freshPicked(picked.size)}</p>
       <div className="card">
         {shown.map((task) => {
@@ -372,7 +520,10 @@ function FreshStart({ open, behind, today, data, onClose }: { open: boolean; beh
             >
               <span className={`check${on ? ' on' : ''}`} aria-hidden="true">{on && <IconCheck width={16} height={16} />}</span>
               <span className="row-text">
-                <span className="row-title">{task.title}</span>
+                <span className="row-title">
+                  <TagMark task={task} />
+                  {task.title}
+                </span>
                 {task.date && <span className="row-sub">{fmt(task.date, t.dates.shortYear)}</span>}
               </span>
             </button>
@@ -384,9 +535,11 @@ function FreshStart({ open, behind, today, data, onClose }: { open: boolean; beh
           </button>
         )}
       </div>
-      <button type="button" className="wide-btn" onClick={() => void apply(true)}>
-        {t.restToInbox(list.length - picked.size)}
-      </button>
+      <div className="plan-fresh-go">
+        <button type="button" className="wide-btn primary" onClick={() => void apply()}>
+          {t.freshGo(picked.size, list.length - picked.size, tomorrow)}
+        </button>
+      </div>
     </Sheet>
   );
 }
@@ -413,16 +566,19 @@ function PickerBody({ slot, day, data, current, onClose, onEdit }: PickerProps &
     const onDay = [...rigid, ...flexible].filter((x) => !isDone(x));
     if (slot === 'main') return [...onDay, ...inbox(data.tasks)].map((task) => ({ task, note: undefined as string | undefined }));
     if (slot === 'frog') return frogs(data.tasks).map((task) => ({ task, note: t.waiting(frogAgeDays(task, day)) }));
-    const goalTitle = new Map(data.elephants.map((e) => [e.id, e.title]));
-    const seen = new Set<string>();
-    return [...onDay.filter((x) => x.tag === 'steak'), ...steakChoices(data.elephants, data.tasks)]
-      .filter((x) => !seen.has(x.id) && seen.add(x.id))
-      .map((task) => ({ task, note: task.elephantId ? goalTitle.get(task.elephantId) : undefined }));
+    const goals = new Map(data.elephants.map((e) => [e.id, e]));
+    return steaksForDay(onDay, steakChoices(data.elephants, data.tasks), goals).map((task) => ({
+      task,
+      note: task.elephantId ? goals.get(task.elephantId)?.title : undefined,
+    }));
   }, [slot, day, data.tasks, data.elephants, t]);
 
+  // A flexible task chosen from another day moves here and leaves its old
+  // day's slots; on this day it leaves the other two slots.
   async function choose(task: Task) {
-    if (task.date !== day && task.kind === 'flexible') await update<Task>('tasks', task.id, { date: day });
-    await setHighlight(day, slotField[slot], task.id);
+    const plans = plansByDate(data.dayPlans);
+    if (task.date !== day && task.kind === 'flexible') await writeMove(planMoves([{ task, to: day }], plans, byId(data.tasks), new Date().toISOString()), plans);
+    await writeSlots(chooseSlot(plans.get(day), day, slotField[slot], task.id));
     onClose();
   }
 
@@ -442,6 +598,7 @@ function PickerBody({ slot, day, data, current, onClose, onEdit }: PickerProps &
 
   return (
     <>
+      {slot === 'main' && <p className="plan-picker-why">{t.mainWhy}</p>}
       <form
         className="quick-add boxed"
         onSubmit={(e) => {

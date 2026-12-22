@@ -2,6 +2,7 @@
 // day's steak slot may be filled, and which goals sit in which list. Pure
 // functions, tested in goals.test.ts.
 
+import { timestampToDate } from './dates';
 import { alive, isDone } from './plan';
 import type { DayPlan, Elephant, ElephantStatus, ISODate, Task } from './types';
 
@@ -98,4 +99,46 @@ export function goalsByStatus(elephants: Elephant[]): Record<ElephantStatus, Ele
   out.done.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || byTarget(a, b));
   out.dropped.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || byTarget(a, b));
   return out;
+}
+
+// A goal's steps may go on a day only while the goal is current: a reached or
+// dropped goal must not hand the day its steak.
+export function canSchedule(goal: Elephant | undefined): boolean {
+  return Boolean(goal && alive(goal) && goal.status === 'active');
+}
+
+// Putting a step on a day ("Today" or "Tomorrow"): that day's steak slot is
+// filled with it only when the slot is empty, and any other slot from today on
+// that still points at this step is cleared, so moving today's steak to
+// tomorrow does not leave today asking to eat a step planned for tomorrow.
+// Past days keep what they were. One pass over the day plans.
+export function putOnDay(
+  step: Task,
+  target: ISODate,
+  day: ISODate,
+  plans: DayPlan[],
+  tasks: Task[],
+): { fill: boolean; clear: ISODate[] } {
+  const clear: ISODate[] = [];
+  for (const p of plans) {
+    if (alive(p) && p.mainSteakId === step.id && p.date >= day && p.date !== target) clear.push(p.date);
+  }
+  return { fill: steakSlotIsEmpty(dayPlanFor(plans, target), tasks), clear };
+}
+
+// When a goal is dropped or reached, the days from today on whose steak slot
+// points at one of its undone steps. A step already eaten stays: that day's
+// steak was done, and the record of it is kept.
+export function slotsToClear(steps: Task[], plans: DayPlan[], day: ISODate): ISODate[] {
+  const undone = new Set(steps.filter((s) => !isDone(s)).map((s) => s.id));
+  if (undone.size === 0) return [];
+  return plans.filter((p) => alive(p) && p.date >= day && p.mainSteakId && undone.has(p.mainSteakId)).map((p) => p.date);
+}
+
+// When a reached goal was reached, without a stored field for it: the day its
+// last step was done. Nothing when no step was ever done.
+export function reachedOn(steps: Task[]): ISODate | undefined {
+  let last: string | undefined;
+  for (const s of steps) if (s.doneAt && (!last || s.doneAt > last)) last = s.doneAt;
+  return last ? timestampToDate(last) : undefined;
 }

@@ -20,9 +20,7 @@ export function TaskRow({ task, showDate, onOpen, extra }: { task: Task; showDat
       <button type="button" className="row-main" onClick={() => onOpen(task)}>
         <span className="row-text">
           <span className="row-title">
-            {/* Told apart by shape as well as color: the frog is round, the steak square. */}
-            {task.tag === 'frog' && <span className="dot dot-frog" role="img" aria-label={t.frog} />}
-            {task.tag === 'steak' && <span className="dot dot-steak dot-square" role="img" aria-label={t.steak} />}
+            <TagMark task={task} />
             {task.title}
           </span>
           {sub && <span className="row-sub">{sub}</span>}
@@ -31,4 +29,13 @@ export function TaskRow({ task, showDate, onOpen, extra }: { task: Task; showDat
       </button>
     </div>
   );
+}
+
+// The frog or steak mark before a title. Told apart by shape as well as
+// color: the frog is round, the steak square.
+export function TagMark({ task }: { task: Task }) {
+  const { t } = useI18n();
+  if (task.tag === 'frog') return <span className="dot dot-frog" role="img" aria-label={t.frog} />;
+  if (task.tag === 'steak') return <span className="dot dot-steak dot-square" role="img" aria-label={t.steak} />;
+  return null;
 }

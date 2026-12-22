@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getMeta, listSnapshots, restoreSnapshot } from '../data/store';
+import { canRestore, getMeta, listSnapshots, putBack, restoreSnapshot } from '../data/store';
 import { exportToFile, importFromFile } from '../data/transfer';
 import { BackupError } from '../domain/backup';
 import { today } from '../domain/dates';
 import { tipIndexFor } from '../domain/plan';
 import { TABLES, type AllData, type Base } from '../domain/types';
 import { safety } from '../domain/safety';
+import { recentlyDeleted } from '../domain/deleted';
 import { useI18n, type Lang } from '../i18n';
 import { tips } from '../i18n/tips';
 import { useToast } from '../ui/data';
@@ -18,6 +19,10 @@ import { Card, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
 
 const REPO_URL = 'https://github.com/claudiakitova/timedrive';
+// Rows drawn at once in Recently deleted; the rest wait until some go back.
+const SHOW_DELETED = 200;
+// A memoir entry can be a page long; one line of it names it well enough.
+const short = (text: string, max = 120) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
 export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => void }) {
   const { t, lang, setLang } = useI18n();
@@ -44,6 +49,9 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
     }
     return { records, firstAt };
   }, [data]);
+
+  const deleted = useMemo(() => recentlyDeleted(data, now), [data, now]);
+  const [deletedOpen, setDeletedOpen] = useState(false);
 
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted, () => setPersisted(null));
@@ -91,7 +99,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
       <TopBar center={<h1 className="topbar-title">{t.tabs.more}</h1>} />
       <main className="screen">
         <Card title={t.backup} hint={<span className={safe.warn ? 'warn' : undefined} data-testid="safe-glance">{glance}</span>}>
-          <button type="button" className="row link-row" onClick={() => void exportToFile().catch(() => toast(t.exportFailed))}>
+          <button type="button" className="row link-row" onClick={() => void exportToFile().then((r) => r.how === 'downloaded' && toast(t.exportDownloaded(r.name)), () => toast(t.exportFailed))}>
             <span className="row-text">
               <span className="row-title">{t.exportData}</span>
               <span className="row-sub">{lastExport ? t.lastExport(when(lastExport)) : t.exportHint}</span>
@@ -101,6 +109,12 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
             <span className="row-text">
               <span className="row-title">{t.importData}</span>
               <span className="row-sub">{t.importHint}</span>
+            </span>
+          </button>
+          <button type="button" className="row link-row" onClick={() => setDeletedOpen(true)} data-testid="recently-deleted">
+            <span className="row-text">
+              <span className="row-title">{t.recentlyDeleted}</span>
+              <span className="row-sub">{t.recentlyDeletedCount(deleted.length)}</span>
             </span>
           </button>
           <input
@@ -116,6 +130,33 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
             }}
           />
         </Card>
+
+        <Sheet open={deletedOpen} onClose={() => setDeletedOpen(false)} title={t.recentlyDeleted}>
+          <p className="card-hint">{t.recentlyDeletedHint}</p>
+          {deleted.length === 0 && <p className="row placeholder static">{t.recentlyDeletedCount(0)}</p>}
+          {deleted.slice(0, SHOW_DELETED).map((item) => (
+            <div key={`${item.table}-${item.id}`} className="row">
+              <span className="row-main static">
+                <span className="row-text">
+                  <span className="row-title">{short(item.text)}</span>
+                  <span className="row-sub">{t.recordKinds[item.table]} · {whenShort(item.deletedAt)}</span>
+                </span>
+              </span>
+              <button
+                type="button"
+                className="pill small"
+                aria-label={`${t.putBack}: ${short(item.text)}`}
+                onClick={async () => {
+                  await putBack(item.table, item.id);
+                  toast(t.putBackDone(short(item.text, 40)));
+                }}
+              >
+                {t.putBack}
+              </button>
+            </div>
+          ))}
+          {deleted.length > SHOW_DELETED && <p className="prose muted small">{t.recentlyDeletedShown(SHOW_DELETED)}</p>}
+        </Sheet>
 
         {drive.available && (
           <Card title={t.drive} hint={drive.state === 'off' ? t.driveHint : undefined}>
@@ -214,20 +255,20 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
               <span className="row-main static">
                 <span className="row-text">
                   <span className="row-title">{when(s.takenAt)}</span>
-                  <span className="row-sub">{t.reason[s.reason] ?? s.reason} · {t.records(s.records)}</span>
+                  <span className="row-sub">{[t.reason[s.reason] ?? s.reason, s.file, t.records(s.records)].filter(Boolean).join(' · ')}</span>
                 </span>
               </span>
-              <button
+              {canRestore(s) && <button
                 type="button"
                 className="pill small"
                 onClick={async () => {
-                  if (!window.confirm(t.restoreQ)) return;
+                  if (!window.confirm(drive.state === 'off' ? t.restoreQ : `${t.restoreQ} ${t.restoreQDrive}`)) return;
                   await restoreSnapshot(s.id);
                   toast(t.restored);
                 }}
               >
                 {t.restore}
-              </button>
+              </button>}
             </div>
           ))}
           {snapshots.length === 0 && <p className="row placeholder static">{t.noSnapshots}</p>}
@@ -245,7 +286,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
         <footer className="about">
           <p>{t.notAffiliated}</p>
           <p>
-            <a href={REPO_URL} target="_blank" rel="noreferrer">{t.sourceCode}</a> · <a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t.privacy}</a> · {t.version} {__APP_VERSION__}
+            <a href={REPO_URL} target="_blank" rel="noreferrer">{t.sourceCode}</a> · <a href={`${import.meta.env.BASE_URL}${lang === 'ru' ? 'privacy-ru.html' : 'privacy.html'}`} target="_blank" rel="noreferrer">{t.privacy}</a> · {t.version} {__APP_VERSION__}
           </p>
         </footer>
       </main>
