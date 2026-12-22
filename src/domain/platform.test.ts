@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { installHint } from './platform';
+import { installHint, privacyUrl } from './platform';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 12; M2006C3MG) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36';
@@ -24,5 +24,21 @@ describe('the App Store app', () => {
     expect(installHint('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', false, 5)).toBeNull();
     delete (globalThis as { Capacitor?: unknown }).Capacitor;
     expect(installHint('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', false, 5)).toBe('ios');
+  });
+});
+
+describe('the Privacy link', () => {
+  it('stays on the site in a browser', () => {
+    expect(privacyUrl('en', '/')).toBe('/privacy.html');
+    expect(privacyUrl('ru', '/')).toBe('/privacy-ru.html');
+  });
+  it('uses the public address in the App Store app', () => {
+    (globalThis as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
+    try {
+      expect(privacyUrl('en', '/')).toBe('https://timedrive.nubifere.com/privacy.html');
+      expect(privacyUrl('ru', '/')).toBe('https://timedrive.nubifere.com/privacy-ru.html');
+    } finally {
+      delete (globalThis as { Capacitor?: unknown }).Capacitor;
+    }
   });
 });

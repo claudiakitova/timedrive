@@ -319,6 +319,7 @@ export const en = {
   persistedDrive: 'A copy is also kept in your Google Drive.',
   persisted: 'This device will keep the data even when space runs low.',
   notPersisted: 'The browser may clear this data if space runs low. Install the app (see below) and export now and then.',
+  storedInApp: 'Your plans are kept inside the app on this iPhone. Deleting the app deletes them, so export a copy now and then.',
   installHintIos: 'To install it on iPhone: Share → Add to Home Screen. It then works offline like an app.',
   installHintAndroid: 'To install it on Android: in Chrome, tap ⋮ → Install app (or Add to Home screen). It then works offline like an app.',
   installHintDesktop: 'To install it on a computer: in Chrome or Edge, click the install icon at the right of the address bar. It then works offline like an app.',
