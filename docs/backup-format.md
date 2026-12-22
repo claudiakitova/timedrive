@@ -56,7 +56,7 @@ Days are local dates written `YYYY-MM-DD`. Times are `HH:mm`, 24-hour.
 
 **dayPlans**: one per day with highlights. `id` is the day. Fields `date`, and optional `mainTaskId`, `frogId`, `mainSteakId` (task ids).
 
-**memoir**: `date` (day), `text`.
+**memoir**: `date` (day), `text`, `weekEvent` (optional `true` on the entry chosen as its week's event, Monday to Sunday; added in December 2026 without a new schema version, because older versions keep a field they don't know).
 
 **rewards**: `text`, `afterTaskId` (optional, the task that earns it), `claimedAt` (optional timestamp).
 

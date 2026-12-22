@@ -160,7 +160,7 @@ const SHAPES: Record<TableName, Shape> = {
   dailyItems: { ...BASE, title: [text, true], weekdays: [weekdays, true], active: [bool, true], order: [num, true] },
   dailyChecks: { ...BASE, dailyItemId: [ref, true], date: [isDay, true] },
   dayPlans: { ...BASE, date: [isDay, true], frogId: [ref, false], mainTaskId: [ref, false], mainSteakId: [ref, false] },
-  memoir: { ...BASE, date: [isDay, true], text: [text, true] },
+  memoir: { ...BASE, date: [isDay, true], text: [text, true], weekEvent: [bool, false] },
   rewards: { ...BASE, text: [text, true], afterTaskId: [ref, false], claimedAt: [isStamp, false] },
 };
 // The same, as flat lists: the check runs on every record at every load.
