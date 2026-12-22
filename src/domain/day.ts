@@ -250,20 +250,30 @@ export function plansWith(changes: SlotChange[], plans: Map<ISODate, DayPlan>, n
   return [...out.values()];
 }
 
-// Undo of a move: each task goes back to the day it had before, with a fresh
-// updatedAt so the undo also wins on other devices. Anything else changed in
-// the meantime (a tick, a new title) is kept.
-export function restoreDates(current: Task[], before: Map<string, ISODate | undefined>, now: Timestamp): Task[] {
+// Undo of a move: each task goes back to the day it had before (`before` are
+// the tasks as they were), with a fresh updatedAt so the undo also wins on
+// other devices. Anything else changed in the meantime (a tick, a new title)
+// is kept. A task ticked since the move stays where it is: it was done on
+// that day, and the undo must not rewrite that.
+export function restoreDates(current: Task[], before: Task[], now: Timestamp): Task[] {
+  const was = new Map(before.map((t) => [t.id, t]));
   const out: Task[] = [];
   for (const t of current) {
-    if (!before.has(t.id)) continue;
+    const old = was.get(t.id);
+    if (!old || (isDone(t) && !isDone(old))) continue;
     const copy: Task = { ...t, updatedAt: now };
-    const date = before.get(t.id);
-    if (date) copy.date = date;
+    if (old.date) copy.date = old.date;
     else delete copy.date;
     out.push(copy);
   }
   return out;
+}
+
+// The slot changes of an undo without those of tasks that stay where they
+// are, so a task ticked since the move keeps its main, frog or steak slot.
+export function slotsOfOthers(changes: SlotChange[], staying: ReadonlySet<string>): SlotChange[] {
+  if (!staying.size) return changes;
+  return changes.filter((c) => !(c.from && staying.has(c.from)) && !(c.to && staying.has(c.to)));
 }
 
 // Where tasks sent "to the inbox" actually wait: flexible ones in Lists >
