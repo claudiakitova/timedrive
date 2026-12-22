@@ -5,6 +5,8 @@
 // Screen apps). The token only allows the drive.file scope, which reaches
 // files this app created and nothing else in the Drive.
 
+import { isNativeApp } from '../domain/platform';
+
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const TOKEN_KEY = 'timedrive.google';
@@ -13,7 +15,7 @@ const FILE_NAME = 'timedrive data.json';
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
-export const googleConfigured = Boolean(CLIENT_ID);
+export const googleConfigured = Boolean(CLIENT_ID) && !isNativeApp();
 
 interface Token {
   accessToken: string;
