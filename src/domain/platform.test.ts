@@ -17,3 +17,12 @@ describe('installHint', () => {
     expect(installHint(ANDROID, true, 5)).toBeNull();
   });
 });
+
+describe('the App Store app', () => {
+  it('shows no install hint inside the native shell', () => {
+    (globalThis as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
+    expect(installHint('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', false, 5)).toBeNull();
+    delete (globalThis as { Capacitor?: unknown }).Capacitor;
+    expect(installHint('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', false, 5)).toBe('ios');
+  });
+});
