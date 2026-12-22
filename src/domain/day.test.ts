@@ -398,6 +398,23 @@ describe('the evening', () => {
     expect(closeTheDay(tasks, day, 24 * 60).passed.map((t) => t.id)).toEqual(['morning', 'late']);
   });
 
+  it('Close the day lists a timed task that runs past midnight once it has started', () => {
+    const day = '2026-12-20';
+    const tasks = [
+      task({ id: 'night', kind: 'rigid', date: day, time: '23:00', durationMin: 90 }),
+      task({ id: 'evening', kind: 'rigid', date: day, time: '21:00', durationMin: 60 }),
+    ];
+    const ids = (minutes: number) => closeTheDay(tasks, day, minutes).passed.map((t) => t.id);
+    expect(ids(22 * 60 + 30)).toEqual(['evening']);
+    expect(ids(23 * 60)).toEqual(['evening']);
+    expect(ids(23 * 60 + 30)).toEqual(['evening', 'night']);
+    // 00:10 the next day: the evening card is still about Dec 20, and Plan
+    // passes 24 * 60 for a day that is over.
+    expect(eveningDayOf(new Date(2026, 11, 21, 0, 10))).toBe(day);
+    expect(ids(24 * 60)).toEqual(['evening', 'night']);
+    expect(ids(21 * 60 + 30)).toEqual([]);
+  });
+
   it("offers tomorrow's tasks for its main task, timed ones first", () => {
     const tasks = [task({ id: 'f', date: '2026-12-21' }), task({ id: 'r', kind: 'rigid', date: '2026-12-21', time: '08:00' }), task({ id: 'x', date: '2026-12-21', doneAt: T0 })];
     expect(mainChoices(tasks, '2026-12-21').map((t) => t.id)).toEqual(['r', 'f']);
