@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { create, setHighlight, update } from '../data/store';
+import { create, update } from '../data/store';
 import { LIST_PAGE, WEEK, daysSummary, inboxView, joysView, page, taskIndex, type JoyRow } from '../domain/lists';
 import { alive, frogAgeDays, frogs } from '../domain/plan';
 import type { AllData, DailyItem, Reward, Task } from '../domain/types';
@@ -10,6 +10,8 @@ import { TaskRow } from '../ui/TaskRow';
 import { useDelete, useToday } from '../ui/data';
 import { TopBar } from '../ui/TopBar';
 import { TaskEditor, type TaskDraft } from './TaskEditor';
+import { chooseSlot, planMoves, plansByDate } from '../domain/day';
+import { writeMove, writeSlots } from './moves';
 
 export function Lists({ data }: { data: AllData }) {
   const { t, fmt } = useI18n();
@@ -18,6 +20,14 @@ export function Lists({ data }: { data: AllData }) {
   const day = useToday();
   const del = useDelete();
   const frogPlan = data.dayPlans.find((p) => p.date === day && alive(p))?.frogId;
+
+  // A frog for today moves here and becomes today's frog the way the Plan
+  // picker does it: it leaves its old day's slots and any other slot today.
+  async function eatToday(f: Task) {
+    const plans = plansByDate(data.dayPlans);
+    if (f.date !== day) await writeMove(planMoves([{ task: f, to: day }], plans, byId, new Date().toISOString()), plans);
+    await writeSlots(chooseSlot(plansByDate(data.dayPlans).get(day), day, 'frogId', f.id));
+  }
 
   // Each list walks the tasks once, and only when the data changes.
   const byId = useMemo(() => taskIndex(data.tasks), [data.tasks]);
@@ -80,10 +90,7 @@ export function Lists({ data }: { data: AllData }) {
                   type="button"
                   className="lists-today"
                   aria-label={t.eatToday(f.title)}
-                  onClick={() => {
-                    void update<Task>('tasks', f.id, { date: day });
-                    void setHighlight(day, 'frogId', f.id);
-                  }}
+                  onClick={() => void eatToday(f)}
                 >
                   <span>{t.eatTodayShort}</span>
                 </button>

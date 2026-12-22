@@ -319,6 +319,7 @@ export const en = {
   introStart: 'Start planning',
   introSkip: 'Skip',
   firstDay: {
+    title: 'Your first day',
     main: 'What must get done today, even if nothing else does?',
     mainNote: 'This becomes today\'s main task.',
     frog: 'What have you been putting off?',

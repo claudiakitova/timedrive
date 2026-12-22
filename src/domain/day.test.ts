@@ -27,6 +27,7 @@ import {
   steaksForDay,
   toggleTake,
   toInbox,
+  stillHolding,
 } from './day';
 import { highlights, leftBehind, steakCandidates } from './plan';
 import type { DayPlan, Elephant, Task } from './types';
@@ -407,5 +408,14 @@ describe('the steak chooser', () => {
     const next = task({ id: 'next', tag: 'steak', elephantId: live.id });
     const goals = new Map([live, reached, dropped, gone].map((e) => [e.id, e]));
     expect(steaksForDay(onDay, [onDay[1], next], goals).map((t) => t.id)).toEqual(['loose', 'ok', 'next']);
+  });
+});
+
+describe('undo keeps a choice made after the move', () => {
+  it('puts a slot back only while it still holds what the move put there', () => {
+    const p = (fields: Partial<DayPlan>): DayPlan => ({ id: '2026-12-22', date: '2026-12-22', createdAt: T0, updatedAt: T0, ...fields });
+    const undo = reverseSlots([{ date: '2026-12-22', field: 'mainTaskId', from: undefined, to: 'A' }]);
+    expect(stillHolding(undo, plansByDate([p({ mainTaskId: 'A' })]))).toEqual([{ date: '2026-12-22', field: 'mainTaskId', from: 'A', to: undefined }]);
+    expect(stillHolding(undo, plansByDate([p({ mainTaskId: 'B' })]))).toEqual([]);
   });
 });

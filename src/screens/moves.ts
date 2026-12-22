@@ -3,7 +3,8 @@
 // transaction, so a day never shows a task that has already left it.
 
 import { db } from '../data/db';
-import { plansByDate, plansWith, restoreDates, reverseSlots, type SlotChange } from '../domain/day';
+import { plansByDate, plansWith, restoreDates, reverseSlots, stillHolding, type SlotChange } from '../domain/day';
+import { alive } from '../domain/plan';
 import type { DayPlan, ISODate, Task } from '../domain/types';
 
 export interface Written {
@@ -39,6 +40,7 @@ export function undoMove(before: Task[], move: Written) {
       const current = (await db.tasks.bulkGet([...dates.keys()])).filter((t): t is Task => Boolean(t));
       await db.tasks.bulkPut(restoreDates(current, dates, stamp));
     });
-    await writeSlots(reverseSlots(move.slots));
+    const plans = plansByDate((await db.dayPlans.toArray()).filter((p) => alive(p)));
+    await writeSlots(stillHolding(reverseSlots(move.slots), plans));
   };
 }

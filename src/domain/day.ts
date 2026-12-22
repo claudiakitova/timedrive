@@ -229,6 +229,16 @@ export function reverseSlots(changes: SlotChange[]): SlotChange[] {
   return [...changes].reverse().map((c) => ({ ...c, from: c.to, to: c.from }));
 }
 
+// The changes of an undo that still apply: a slot is put back only while it
+// still holds what the move put there. A choice made since is kept.
+export function stillHolding(changes: SlotChange[], plans: Map<ISODate, DayPlan>): SlotChange[] {
+  return changes.filter((c) => {
+    const p = plans.get(c.date);
+    const now = p && alive(p) ? p[c.field] : undefined;
+    return now === c.from;
+  });
+}
+
 // Day plans with the changes written in, one record per day, ready for one
 // bulk write. A day with no plan yet gets one.
 export function plansWith(changes: SlotChange[], plans: Map<ISODate, DayPlan>, now: Timestamp): DayPlan[] {

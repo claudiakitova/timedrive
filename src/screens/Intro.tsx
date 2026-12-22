@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getMeta } from '../data/store';
+import { getMeta, setMeta } from '../data/store';
 import { today } from '../domain/dates';
 import { anyAnswer, nextStep, saveFirstDay, type FirstDayAnswers, type FirstDayStep } from '../domain/firstDay';
 import { useI18n } from '../i18n';
@@ -26,14 +26,17 @@ const art = [
 export function Intro({ onDone }: { onDone: () => void }) {
   const { t, lang, setLang } = useI18n();
   const seen = useLiveQuery(() => getMeta<boolean>('introSeen').then((v) => v ?? false), []);
+  // The first day was already made (the app was closed on its last screen):
+  // go straight to the plan instead of asking again.
+  const saved = useLiveQuery(() => getMeta<boolean>('firstDaySaved').then((v) => v ?? false), []);
   const [i, setI] = useState(0);
   const [asking, setAsking] = useState(false);
   const slide = t.intro[i];
   const last = i === t.intro.length - 1;
-  const endPages = () => (seen === false ? setAsking(true) : onDone());
+  const endPages = () => (seen === false && !saved ? setAsking(true) : onDone());
 
   return (
-    <div className="fullscreen" role="dialog" aria-label={t.aboutMethod}>
+    <div className="fullscreen" role="dialog" aria-label={asking ? t.firstDay.title : t.aboutMethod}>
       <ScreenBar>
         <button type="button" className="bar-btn" onClick={() => setLang(lang === 'en' ? 'ru' : 'en')}>
           {lang === 'en' ? 'Русский' : 'English'}
@@ -86,6 +89,9 @@ function FirstDay({ onDone }: { onDone: () => void }) {
       if (!anyAnswer(next)) return finish();
       setSaving(true);
       await saveFirstDay(next, today());
+      // Remember the answers are saved: leaving on the last screen and coming
+      // back must not ask, and save, the same answers again.
+      await setMeta('firstDaySaved', true);
       setSaving(false);
     }
     setStep(to);
