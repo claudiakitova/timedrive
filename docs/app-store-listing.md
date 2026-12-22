@@ -1,6 +1,6 @@
 # App Store page
 
-What goes into App Store Connect for the iPhone app. Screenshots (1320 x 2868) are in `docs/app-store/`. The app has no Google Drive sign-in yet, so the texts don't mention it.
+What goes into App Store Connect for the iPhone app. Screenshots (1206 x 2622) are in `docs/app-store/`. The app has no Google Drive sign-in yet, so the texts don't mention it.
 
 ## English (U.S.)
 
