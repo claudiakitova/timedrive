@@ -1,6 +1,6 @@
 # Backup file format
 
-Export writes, and Google Drive sync keeps, one UTF-8 JSON file named `timedrive-YYYY-MM-DD.json`:
+The backup is one JSON document. Google Drive sync keeps it as the file `timedrive data.json`. Export saves it inside a page, `timedrive-YYYY-MM-DD.html` (see "The exported page" below). Import reads either the page or a bare `.json` file, such as one exported before December 2026:
 
 ```json
 {
@@ -18,6 +18,18 @@ Export writes, and Google Drive sync keeps, one UTF-8 JSON file named `timedrive
   }
 }
 ```
+
+## The exported page
+
+Export saves one UTF-8 HTML page that opens in any browser without the app: a header (what it is, the range of days and the counts, when it was saved, how to load it back), days planned ahead, then every day newest first (memoir lines, then the main task, frog and steak, rigid tasks by time, the other tasks, and the daily tasks ticked that day), then goals with their steps, then frogs, inbox, daily tasks and small joys. It is written in the app's language at the time of export (English or Russian), has no scripts that run, loads nothing from the internet, and prints. Deleted and damaged records are not shown on the page. The page is built by `readablePage` in `src/domain/readable.ts`.
+
+The backup above is inside the page, whole and unchanged, damaged and deleted records included:
+
+```html
+<script type="application/json" id="timedrive-data">{"app":"timedrive","schemaVersion":1,...}</script>
+```
+
+Every `<` in that JSON is written as `\u003c`, so no text in it can end the block; JSON reads it back as the same `<`. Import takes the text of this block (`backupTextFrom` in `src/domain/backup.ts`) and reads it like a `.json` file. A page without the block is refused as not a timedrive backup. To get the JSON out by hand, open the page in a text editor and copy what is between the two tags.
 
 ## Fields every record has
 

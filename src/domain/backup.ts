@@ -25,6 +25,17 @@ export class BackupError extends Error {
   }
 }
 
+// The backup's JSON from a file Import was given: an old .json file as it
+// is, or the page Export saves (readable.ts), from its
+// <script type="application/json" id="timedrive-data"> block. A page without
+// that block is refused here, so a random web page gets a clear message.
+export function backupTextFrom(text: string): string {
+  if (!text.trimStart().startsWith('<')) return text;
+  const m = /<script\b[^>]*\bid\s*=\s*["']?timedrive-data["']?[^>]*>([\s\S]*?)<\/script\s*>/i.exec(text);
+  if (!m) throw new BackupError('not-ours', 'This page has no timedrive data in it.');
+  return m[1];
+}
+
 // Each migration takes data in version N and returns version N+1. Add one
 // here whenever SCHEMA_VERSION goes up, with a test in backup.test.ts.
 const migrations: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {
