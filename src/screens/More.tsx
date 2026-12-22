@@ -75,7 +75,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
       const first = r.skipped[0];
       toast(first ? t.importSkipped(r.added, r.updated, r.skipped.length, t.recordIn(t.recordKinds[first.table], first.index + 1)) : t.importDone(r.added, r.updated));
     } catch (e) {
-      toast(t.importFailed(e instanceof BackupError ? e.message : String(e)));
+      toast(t.importFailed(e instanceof BackupError ? t.importErrors[e.code] : String(e)));
     }
   }
 

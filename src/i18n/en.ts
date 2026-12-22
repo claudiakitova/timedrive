@@ -233,6 +233,12 @@ export const en = {
   importHint: 'Adds what is missing and keeps the newer version of each record.',
   importDone: (added: number, updated: number) => `Imported. ${added} added, ${updated} updated.`,
   importFailed: (msg: string) => `Could not import: ${msg}`,
+  importErrors: {
+    'not-json': 'the file is damaged and cannot be read.',
+    'not-ours': 'this file is not a timedrive copy.',
+    'too-new': 'the copy comes from a newer version. Update the app first.',
+    'bad-record': 'the file is damaged and cannot be read.',
+  },
   importSkipped: (added: number, updated: number, skipped: number, first: string) =>
     `Imported. ${added} added, ${updated} updated. ${skipped === 1 ? '1 damaged record was' : `${skipped} damaged records were`} left out; the first is ${first}. Your file is unchanged.`,
   recordIn: (kind: string, n: number) => `${kind} ${n} in the file`,

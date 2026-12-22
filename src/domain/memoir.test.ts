@@ -128,3 +128,12 @@ describe('the event of the week', () => {
     expect(weeks.every((w) => w.lines.length <= 7 && (w.lines.length === 1) === Boolean(w.event))).toBe(true);
   });
 });
+
+describe('two phones starred different lines of one week', () => {
+  it('clearing one star clears the other too', () => {
+    const e = (id: string, date: string, weekEvent?: boolean) => ({ id, date, text: id, createdAt: '2026-12-01T09:00:00.000Z', updatedAt: '2026-12-01T09:00:00.000Z', ...(weekEvent ? { weekEvent } : {}) });
+    const all = [e('a', '2026-12-14', true), e('c', '2026-12-16', true), e('b', '2026-12-15')];
+    const out = chooseWeekEvent(all, 'c', '2026-12-20T10:00:00.000Z');
+    expect(out.map((x) => [x.id, x.weekEvent])).toEqual([['c', false], ['a', false]]);
+  });
+});

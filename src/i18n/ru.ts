@@ -243,6 +243,12 @@ export const ru: Strings = {
   importHint: 'Добавляет недостающее и оставляет более новую версию каждой записи.',
   importDone: (added, updated) => `Готово. Добавлено: ${added}, обновлено: ${updated}.`,
   importFailed: (msg) => `Не удалось импортировать: ${msg}`,
+  importErrors: {
+    'not-json': 'файл повреждён и не читается.',
+    'not-ours': 'это не копия из таймдрайва.',
+    'too-new': 'копия из более новой версии. Сначала обновите приложение.',
+    'bad-record': 'файл повреждён и не читается.',
+  },
   importSkipped: (added, updated, skipped, first) =>
     `Готово. Добавлено: ${added}, обновлено: ${updated}. Пропущено повреждённых записей: ${skipped}, первая из них: ${first}. Сам файл не изменился.`,
   recordIn: (kind, n) => `${kind} № ${n} в файле`,

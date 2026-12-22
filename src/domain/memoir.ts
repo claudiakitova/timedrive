@@ -85,9 +85,11 @@ export function asksWeekEvent(entries: MemoirEntry[], day: ISODate): boolean {
 export function chooseWeekEvent(entries: MemoirEntry[], id: string, stamp: string): MemoirEntry[] {
   const target = entries.find((e) => e.id === id);
   if (!target) return [];
-  if (target.weekEvent) return [{ ...target, weekEvent: false, updatedAt: stamp }];
   const start = weekStartOf(target.date);
+  // Every other star of the week goes too: two phones can each have starred a
+  // line before they synced, and clearing one must not reveal the other.
   const others = entries.filter((e) => e.id !== id && e.weekEvent && weekStartOf(e.date) === start);
+  if (target.weekEvent) return [{ ...target, weekEvent: false, updatedAt: stamp }, ...others.map((e) => ({ ...e, weekEvent: false, updatedAt: stamp }))];
   return [{ ...target, weekEvent: true, updatedAt: stamp }, ...others.map((e) => ({ ...e, weekEvent: false, updatedAt: stamp }))];
 }
 
