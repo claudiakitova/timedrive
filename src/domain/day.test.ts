@@ -12,6 +12,7 @@ import {
   plansByDate,
   plansWith,
   restoreDates,
+  slotsOfOthers,
   reverseSlots,
   slotsHolding,
   whereTheyWait,
@@ -288,13 +289,39 @@ describe('moving tasks between days', () => {
     const m = planMoves([{ task: a, to: '2026-12-21', keepRole: true }, { task: b, to: '2026-12-21' }], plans, byId([a, b]), now);
     const later = '2026-12-21T08:00:05.000Z';
     const edited = m.tasks.map((t) => ({ ...t, title: t.id === 'a' ? 'Renamed' : t.title }));
-    const back = restoreDates(edited, new Map([['a', '2026-12-18'], ['b', undefined]]), later);
+    const back = restoreDates(edited, [a, b], later);
     expect(back.map((t) => [t.id, t.date, t.title, t.updatedAt])).toEqual([['a', '2026-12-18', 'Renamed', later], ['b', undefined, b.title, later]]);
     expect('date' in back[1]).toBe(false);
     const after = plansByDate(plansWith(m.slots, plans, now));
     const undone = plansByDate(plansWith(reverseSlots(m.slots), after, later));
     expect(undone.get('2026-12-18')?.mainTaskId).toBe('a');
     expect(undone.get('2026-12-21')?.mainTaskId).toBeUndefined();
+  });
+
+  it('undo leaves a task ticked since the move where it is, with its slot', () => {
+    const a = task({ id: 'a', date: '2026-12-18', tag: 'steak' });
+    const b = task({ id: 'b', date: '2026-12-18' });
+    const c = task({ id: 'c' });
+    const plans = plansByDate([dayPlan('2026-12-18', { mainSteakId: 'a', mainTaskId: 'b' })]);
+    const m = planMoves([{ task: a, to: '2026-12-21', keepRole: true }, { task: b, to: '2026-12-21', keepRole: true }, { task: c, to: '2026-12-21' }], plans, byId([a, b, c]), now);
+    const later = '2026-12-21T08:00:05.000Z';
+    const ticked = m.tasks.map((t) => (t.id === 'a' ? { ...t, doneAt: later } : t));
+    const back = restoreDates(ticked, [a, b, c], later);
+    expect(back.map((t) => [t.id, t.date])).toEqual([['b', '2026-12-18'], ['c', undefined]]);
+    const after = plansByDate(plansWith(m.slots, plans, now));
+    expect(after.get('2026-12-21')?.mainSteakId).toBe('a');
+    const undo = stillHolding(slotsOfOthers(reverseSlots(m.slots), new Set(['a'])), after);
+    const undone = plansByDate(plansWith(undo, after, later));
+    expect(undone.get('2026-12-21')?.mainSteakId).toBe('a');
+    expect(undone.get('2026-12-18')?.mainSteakId).toBeUndefined();
+    expect(undone.get('2026-12-18')?.mainTaskId).toBe('b');
+    expect(undone.get('2026-12-21')?.mainTaskId).toBeUndefined();
+  });
+
+  it('undo still moves back a task that was already done before the move', () => {
+    const a = task({ id: 'a', date: '2026-12-18', doneAt: T0 });
+    const moved = { ...a, date: '2026-12-21' };
+    expect(restoreDates([moved], [a], T0).map((t) => t.date)).toEqual(['2026-12-18']);
   });
 
   it('writes one plan per day, creating a plan for a day that had none', () => {
@@ -369,6 +396,23 @@ describe('the evening', () => {
     expect(at19.open.map((t) => t.id)).toEqual(['open']);
     expect(at19.passed.map((t) => t.id)).toEqual(['morning']);
     expect(closeTheDay(tasks, day, 24 * 60).passed.map((t) => t.id)).toEqual(['morning', 'late']);
+  });
+
+  it('Close the day lists a timed task that runs past midnight once it has started', () => {
+    const day = '2026-12-20';
+    const tasks = [
+      task({ id: 'night', kind: 'rigid', date: day, time: '23:00', durationMin: 90 }),
+      task({ id: 'evening', kind: 'rigid', date: day, time: '21:00', durationMin: 60 }),
+    ];
+    const ids = (minutes: number) => closeTheDay(tasks, day, minutes).passed.map((t) => t.id);
+    expect(ids(22 * 60 + 30)).toEqual(['evening']);
+    expect(ids(23 * 60)).toEqual(['evening']);
+    expect(ids(23 * 60 + 30)).toEqual(['evening', 'night']);
+    // 00:10 the next day: the evening card is still about Dec 20, and Plan
+    // passes 24 * 60 for a day that is over.
+    expect(eveningDayOf(new Date(2026, 11, 21, 0, 10))).toBe(day);
+    expect(ids(24 * 60)).toEqual(['evening', 'night']);
+    expect(ids(21 * 60 + 30)).toEqual([]);
   });
 
   it("offers tomorrow's tasks for its main task, timed ones first", () => {

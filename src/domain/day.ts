@@ -250,20 +250,30 @@ export function plansWith(changes: SlotChange[], plans: Map<ISODate, DayPlan>, n
   return [...out.values()];
 }
 
-// Undo of a move: each task goes back to the day it had before, with a fresh
-// updatedAt so the undo also wins on other devices. Anything else changed in
-// the meantime (a tick, a new title) is kept.
-export function restoreDates(current: Task[], before: Map<string, ISODate | undefined>, now: Timestamp): Task[] {
+// Undo of a move: each task goes back to the day it had before (`before` are
+// the tasks as they were), with a fresh updatedAt so the undo also wins on
+// other devices. Anything else changed in the meantime (a tick, a new title)
+// is kept. A task ticked since the move stays where it is: it was done on
+// that day, and the undo must not rewrite that.
+export function restoreDates(current: Task[], before: Task[], now: Timestamp): Task[] {
+  const was = new Map(before.map((t) => [t.id, t]));
   const out: Task[] = [];
   for (const t of current) {
-    if (!before.has(t.id)) continue;
+    const old = was.get(t.id);
+    if (!old || (isDone(t) && !isDone(old))) continue;
     const copy: Task = { ...t, updatedAt: now };
-    const date = before.get(t.id);
-    if (date) copy.date = date;
+    if (old.date) copy.date = old.date;
     else delete copy.date;
     out.push(copy);
   }
   return out;
+}
+
+// The slot changes of an undo without those of tasks that stay where they
+// are, so a task ticked since the move keeps its main, frog or steak slot.
+export function slotsOfOthers(changes: SlotChange[], staying: ReadonlySet<string>): SlotChange[] {
+  if (!staying.size) return changes;
+  return changes.filter((c) => !(c.from && staying.has(c.from)) && !(c.to && staying.has(c.to)));
 }
 
 // Where tasks sent "to the inbox" actually wait: flexible ones in Lists >
@@ -296,7 +306,9 @@ export function eveningDayOf(now: Date): ISODate | undefined {
 
 // Close the day: what is still open on it. Flexible tasks not done, and timed
 // tasks not done whose time has passed (their end before `nowMinutes` on that
-// day; pass 24 * 60 once the day is over). One pass over all tasks.
+// day; pass 24 * 60 once the day is over). A timed task that would end after
+// midnight (23:00 for 90 minutes) counts once it has started, since the day
+// ends while it runs. One pass over all tasks.
 export function closeTheDay(tasks: Task[], day: ISODate, nowMinutes: number) {
   const open: Task[] = [];
   const passed: Task[] = [];
@@ -305,7 +317,9 @@ export function closeTheDay(tasks: Task[], day: ISODate, nowMinutes: number) {
     if (t.kind === 'flexible') open.push(t);
     else if (t.time) {
       const [h, m] = t.time.split(':').map(Number);
-      if (h * 60 + m + (t.durationMin ?? 0) <= nowMinutes) passed.push(t);
+      const start = h * 60 + m;
+      const end = start + (t.durationMin ?? 0);
+      if (end > 24 * 60 ? start < nowMinutes : end <= nowMinutes) passed.push(t);
     }
   }
   open.sort((a, b) => a.createdAt.localeCompare(b.createdAt));

@@ -23,6 +23,16 @@ export function steaksByElephant(tasks: Task[]): Map<string, Task[]> {
   return map;
 }
 
+// The place of a new step: after every step the goal has. Worked out from
+// the steps as stored, not as last drawn: two steps added quickly one after
+// the other (before the screen showed the first) got the same place, and
+// then either could come first.
+export function nextStepOrder(steps: Task[]): number {
+  let next = 0;
+  for (const s of steps) if (alive(s)) next = Math.max(next, (s.order ?? 0) + 1);
+  return next;
+}
+
 export type NextStep =
   | { kind: 'steakOfDay'; steak: Task } // already today's steak
   | { kind: 'today'; steak: Task } // planned for today
