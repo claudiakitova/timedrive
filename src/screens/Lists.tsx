@@ -21,6 +21,9 @@ export function Lists({ data }: { data: AllData }) {
   const del = useDelete();
   const frogPlan = data.dayPlans.find((p) => p.date === day && alive(p))?.frogId;
 
+  // Each list walks the tasks once, and only when the data changes.
+  const byId = useMemo(() => taskIndex(data.tasks), [data.tasks]);
+
   // A frog for today moves here and becomes today's frog the way the Plan
   // picker does it: it leaves its old day's slots and any other slot today.
   async function eatToday(f: Task) {
@@ -29,8 +32,6 @@ export function Lists({ data }: { data: AllData }) {
     await writeSlots(chooseSlot(plansByDate(data.dayPlans).get(day), day, 'frogId', f.id));
   }
 
-  // Each list walks the tasks once, and only when the data changes.
-  const byId = useMemo(() => taskIndex(data.tasks), [data.tasks]);
   const frogList = useMemo(() => frogs(data.tasks), [data.tasks]);
   const inboxList = useMemo(() => inboxView(data.tasks), [data.tasks]);
   const dailyItems = useMemo(() => data.dailyItems.filter(alive).sort((a, b) => a.order - b.order), [data.dailyItems]);
