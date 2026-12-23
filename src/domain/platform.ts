@@ -9,6 +9,8 @@ export function isNativeApp(): boolean {
   return Boolean((globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
 }
 
+export const APP_STORE_URL = 'https://apps.apple.com/app/id6850468966';
+
 // Where the Privacy link goes. In the App Store app a new window opens in
 // Safari, which can't reach a page stored inside the app, so it gets the
 // public address there.
