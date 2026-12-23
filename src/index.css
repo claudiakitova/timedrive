@@ -295,7 +295,8 @@ h1, h2 { margin: 0; }
 .quick-add.boxed { background: var(--card); border-radius: var(--radius); margin-bottom: 14px; padding: 10px 12px; }
 .link-btn { color: var(--accent-dark); font-weight: 700; padding: 8px 4px; white-space: nowrap; }
 .link-btn.small { font-size: 0.85rem; font-weight: 600; }
-@media (prefers-color-scheme: dark) { .link-btn, .link-row .row-title { color: var(--accent); } }
+.prose a { color: var(--accent-dark); }
+@media (prefers-color-scheme: dark) { .link-btn, .prose a, .link-row .row-title { color: var(--accent); } }
 
 /* ---- Daily task editing ---- */
 .daily-row { cursor: pointer; }

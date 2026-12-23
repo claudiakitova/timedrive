@@ -1,6 +1,6 @@
 # timedrive
 
-A day planner for Gleb Arkhangelsky's Time Drive method, in English and Russian. It runs in the browser on a phone or a computer, works offline, and keeps everything on your device.
+A day planner for Gleb Arkhangelsky's Time Drive method, in English and Russian. It runs as an iPhone app or in the browser on a phone or a computer, works offline, and keeps everything on your device.
 
 <p>
   <img src="docs/screenshots/en-promax-plan.png" alt="Plan for the day" width="240">
@@ -12,7 +12,9 @@ I used the iOS app «Тайм-Драйв: Ежедневник по методу
 
 ## Use it
 
-Open **https://timedrive.nubifere.com/** in Safari on the iPhone, then Share → Add to Home Screen. It opens like an app and works without internet. On a computer, open the same address in any browser.
+On iPhone, get it from the [App Store](https://apps.apple.com/app/id6850468966). It's free and needs iOS 16 or later.
+
+Or open **https://timedrive.nubifere.com/** in Safari, then Share → Add to Home Screen. It opens like an app, works without internet, and can sync with Google Drive, which the App Store app can't do yet. On a computer, open the same address in any browser.
 
 On Android, download the .apk file from the latest [Android release](https://github.com/claudiakitova/timedrive/releases?q=android) and open it. Android asks once to allow installing apps from the browser or Files. Or open the address in Chrome and choose Install app.
 
@@ -26,7 +28,7 @@ On Android, download the .apk file from the latest [Android release](https://git
 
 ## Your data
 
-Everything lives in the browser's storage on your device. There's no account, and nothing is sent anywhere unless you turn on Google Drive.
+Everything is stored on your device, by the browser or by the iPhone app. There's no account, and nothing is sent anywhere unless you turn on Google Drive.
 
 - **Export** saves one page (.html) with all your data. It opens in any browser and prints, and Import loads it back. On iPhone it opens the share sheet, so you can save it to Files or iCloud Drive.
 - **Import** merges a file into what's there. For each record the newer copy wins, and deletions carry over, so you can move data between a phone and a laptop by exporting on one and importing on the other.

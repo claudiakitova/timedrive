@@ -13,7 +13,7 @@ import { tips } from '../i18n/tips';
 import { useToast } from '../ui/data';
 import { useDriveSync } from '../sync/DriveSync';
 import { loadPin } from '../domain/pin';
-import { installHint, isNativeApp, privacyUrl } from '../domain/platform';
+import { APP_STORE_URL, installHint, isNativeApp, privacyUrl } from '../domain/platform';
 import { PinFlow } from '../ui/Pin';
 import { Card, Segmented, Sheet } from '../ui/parts';
 import { TopBar } from '../ui/TopBar';
@@ -278,6 +278,7 @@ export function More({ data, onShowIntro }: { data: AllData; onShowIntro: () => 
           <p className="prose">{isNativeApp() ? t.storedInApp : persisted ? t.persisted : t.notPersisted}{drive.state !== 'off' && ' ' + t.persistedDrive}</p>
           {hint && (
             <p className="prose muted">
+              {hint === 'ios' && <><a href={APP_STORE_URL} target="_blank" rel="noreferrer">{t.appStoreLink}</a>. </>}
               {hint === 'ios' ? t.installHintIos : hint === 'android' ? t.installHintAndroid : t.installHintDesktop}
             </p>
           )}
